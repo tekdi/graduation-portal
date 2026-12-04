@@ -39,7 +39,7 @@ export const REPORTS_AND_DASHBOARDS_MENU_ITEM: SidebarMenuItem = {
 };
 
 export const MAIN_MENU_ITEMS: SidebarMenuItem[] = [
-  //REPORTS_AND_DASHBOARDS_MENU_ITEM,
+  REPORTS_AND_DASHBOARDS_MENU_ITEM,
   {
     key: 'user-management',
     label: 'admin.menu.userManagement',

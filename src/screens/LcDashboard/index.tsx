@@ -12,6 +12,7 @@ import PerformanceActivityReport from './components/PerformanceActivityReport';
 import DashboardTabs, { type LcDashboardTabKey } from './components/DashboardTabs';
 import OutcomesTab from './components/OutcomesTab';
 import GraduationCriteriaTab from './components/GraduationCriteriaTab';
+import IndividualReadinessTab from './components/IndividualReadinessTab';
 import { extractLcDashboardMetrics, type LcDashboardOverviewResponse } from './utils/reportingMetrics';
 import { fetchLcDashboardOverview } from '../../services/bracReporting/bracReportingService';
 
@@ -93,6 +94,8 @@ const LcDashboardScreen = () => {
           {activeTab === 'outcomes' && <OutcomesTab />}
 
           {activeTab === 'graduationCriteria' && <GraduationCriteriaTab />}
+
+          {activeTab === 'individualReadiness' && <IndividualReadinessTab />}
         </VStack>
         </ScrollView>
 

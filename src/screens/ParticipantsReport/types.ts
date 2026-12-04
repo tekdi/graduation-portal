@@ -1,4 +1,6 @@
 /** Response shapes of the reporting service's dashboard endpoints. */
+import type { CriterionEvidenceData, CriterionReason } from '@components/CriterionEvidence/types';
+import type { ParticipantJourneyData } from '@components/ParticipantJourney/types';
 
 export interface ReportFilters {
   provinceId: string;
@@ -118,6 +120,7 @@ export interface ParticipantPage {
 
 export interface ParticipantDetailReport {
   participant: Omit<ParticipantRow, 'achievedCount' | 'readinessBand'>;
+  journey?: ParticipantJourneyData;
   readiness: {
     achievedCount: number;
     totalIndicators: number;
@@ -129,6 +132,8 @@ export interface ParticipantDetailReport {
       status: string;
       value: number | null;
       target: string;
+      reason?: CriterionReason;
+      evidence?: CriterionEvidenceData;
     }[];
   };
   outcomes: {

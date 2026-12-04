@@ -1,3 +1,7 @@
+import type { CriterionEvidenceData, CriterionReason } from '@components/CriterionEvidence/types';
+
+import type { ParticipantJourneyData } from '@components/ParticipantJourney/types';
+
 export type IndicatorStatus = 'achieved' | 'on_track' | 'at_risk' | 'not_computable';
 export type PillarKey = 'livelihoods' | 'financialInclusion' | 'socialEmpowerment' | 'gender';
 
@@ -45,8 +49,8 @@ export interface GraduationIndicatorDetail {
   achieveText: string;
   status: IndicatorStatus;
   value: number | null;
-  progress?: number;
-  reason?: string;
+  reason?: CriterionReason;
+  evidence?: CriterionEvidenceData;
   periodType: string | null;
   visitDate: string | null;
 }
@@ -59,6 +63,7 @@ export interface GraduationReadinessData {
     lifecycleStatus: string;
     coach: { id: number; name: string };
   };
+  journey?: ParticipantJourneyData;
   summary: {
     achievedCount: number;
     onTrackCount: number;
@@ -106,11 +111,11 @@ export const PILLAR_LABELS: Record<PillarKey, string> = {
   gender: 'Gender Equality',
 };
 
-export const STATUS_STYLES: Record<IndicatorStatus, { label: string; bg: string; text: string; border: string; icon: string }> = {
-  achieved: { label: 'Achieved', bg: '$success50', text: '$success700', border: '$success200', icon: 'CheckCircle2' },
-  on_track: { label: 'On Track', bg: '$warning50', text: '$warningIconColor', border: '$warning200', icon: 'Clock' },
-  at_risk: { label: 'At Risk', bg: '$error50', text: '$error700', border: '$error200', icon: 'AlertTriangle' },
-  not_computable: { label: 'Not Computable', bg: '$backgroundLight100', text: '$textMutedForeground', border: '$borderColor', icon: 'HelpCircle' },
+export const STATUS_STYLES: Record<IndicatorStatus, { bg: string; text: string; border: string; icon: string }> = {
+  achieved: { bg: '$success50', text: '$success700', border: '$success200', icon: 'CheckCircle2' },
+  on_track: { bg: '$warning50', text: '$warningIconColor', border: '$warning200', icon: 'Clock' },
+  at_risk: { bg: '$error50', text: '$error700', border: '$error200', icon: 'AlertTriangle' },
+  not_computable: { bg: '$backgroundLight100', text: '$textMutedForeground', border: '$borderColor', icon: 'HelpCircle' },
 };
 
 export const READINESS_BAND_LABELS: Record<GraduationReadinessData['summary']['readinessBand'], string> = {

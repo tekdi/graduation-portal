@@ -386,7 +386,7 @@ const ParticipantsReport = () => {
       >
         {lastOptions?.noAccess ? (
           <Text {...styles.emptyText}>
-            No reports to show: your profile does not have a province assigned.
+            No reports to show: no participants are assigned to you.
           </Text>
         ) : (
           <VStack space="md" width="100%">

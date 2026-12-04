@@ -2,7 +2,7 @@ import React from 'react';
 import { HStack, Pressable, Text } from '@ui';
 import { useLanguage } from '@contexts/LanguageContext';
 
-export type LcDashboardTabKey = 'overview' | 'outcomes' | 'graduationCriteria';
+export type LcDashboardTabKey = 'overview' | 'outcomes' | 'graduationCriteria' | 'individualReadiness';
 
 interface DashboardTab {
   key: LcDashboardTabKey;
@@ -13,6 +13,7 @@ export const LC_DASHBOARD_TABS: DashboardTab[] = [
   { key: 'overview', labelKey: 'lc.dashboard.tabs.overview' },
   { key: 'outcomes', labelKey: 'lc.dashboard.tabs.outcomes' },
   { key: 'graduationCriteria', labelKey: 'lc.dashboard.tabs.graduationCriteria' },
+  { key: 'individualReadiness', labelKey: 'lc.dashboard.tabs.individualReadiness' },
 ];
 
 interface DashboardTabsProps {

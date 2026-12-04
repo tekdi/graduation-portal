@@ -1,4 +1,49 @@
 {
+  "graduationJourney": {
+    "show": "Show Participant Journey",
+    "hide": "Hide Participant Journey",
+    "answersError": "Unable to load the answers. Tap to retry.",
+    "dateOfCollection": "Date of collection",
+    "lastOn": "Last submitted {{date}}",
+    "notAnswered": "Not answered",
+    "notCounted": "Not used: a later submission replaces it",
+    "notYet": "Not yet",
+    "submittedOn": "Submitted {{date}}",
+    "tiles": {
+      "assigned": "Assigned to coach",
+      "endlines": "Endlines",
+      "householdProfile": "Household profile",
+      "individualVisits": "Individual visits",
+      "logVisits": "Log visits",
+      "midlines": "Midlines",
+      "onboarded": "Onboarded"
+    },
+    "title": "Participant journey",
+    "viewAnswers": "View answers"
+  },
+  "graduationEvidence": {
+    "forms": {
+      "baseline": "Baseline",
+      "endline": "Endline",
+      "midline": "Midline",
+      "monthly": "Individual visit"
+    },
+    "monthSinceAssignment": "Programme month {{month}}, counted from assignment to the coach on {{date}}.",
+    "monthSinceEnrolment": "Programme month {{month}}, counted from enrolment on {{date}} (assignment date not available).",
+    "points": "{{points}} pts",
+    "rule": "Rule",
+    "score": "Score {{value}} from the {{form}} (needs {{minimum}} or more)",
+    "status": {
+      "achieved": "Achieved",
+      "atRisk": "At Risk",
+      "incompleteAnswers": "Incomplete Answers",
+      "noDataSource": "No Data Source",
+      "notAchieved": "Not Achieved",
+      "notYetAssessed": "Not Yet Assessed",
+      "onTrack": "On Track"
+    },
+    "why": "Why this status"
+  },
   "common": {
     "profile": "Profile",
     "profileFields": {
@@ -2339,7 +2384,8 @@
         "individualReadiness": "Individual Graduation Readiness",
         "nearReady": "Near Ready",
         "noTimelineData": "No timeline data yet.",
-        "notComputable": "Not Computable",
+        "notComputable": "Not Assessed",
+        "viewingIndividualReadinessFor": "Viewing individual readiness for:",
         "notReady": "Not Ready",
         "onTrack": "On Track",
         "overallRate": "Overall Program Graduation Rate",
@@ -2393,6 +2439,8 @@
         "savingsTrend": "Savings Trend Over Time",
         "savingsTrendSubtitle": "Monthly savings progression",
         "searchParticipants": "Search participants...",
+        "nationalId": "National ID",
+        "site": "Site",
         "selectParticipant": "Select participant...",
         "selfEfficacyProgress": "Self-Efficacy Progress",
         "selfEfficacyProgressSubtitle": "Score progression over program",
@@ -2414,6 +2462,7 @@
       "surveysCompleted": "Surveys completed",
       "tabs": {
         "graduationCriteria": "Graduation Criteria",
+        "individualReadiness": "Individual Graduation Readiness",
         "outcomes": "Outcomes",
         "overview": "Overview"
       },

@@ -1,190 +1,90 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Box,
-  VStack,
-  HStack,
-  Text,
-  Input,
-  InputField,
-  InputSlot,
-  Pressable,
-  ScrollView,
-  LucideIcon,
-} from '@ui';
+import React, { useCallback, useRef } from 'react';
+import { Box, HStack, Text } from '@ui';
+import PaginatedSelect from '@components/PaginatedSelect';
 import { useLanguage } from '@contexts/LanguageContext';
 import { useAuth } from '@contexts/AuthContext';
-import { getParticipantsList } from '../../../../services/participantService';
+import type { PaginatedSelectFetchParams, PaginatedSelectFetchResult } from '@constants/USER_MANAGEMENT';
+import { fetchAllParticipants } from './fetchAllParticipants';
 
 export interface PickedParticipant {
   userId: string;
   name: string;
-  status?: string;
+  nationalId?: string;
+  site?: string;
 }
 
 interface ParticipantPickerProps {
   value: PickedParticipant | null;
   onSelect: (participant: PickedParticipant) => void;
+  /** Limits the list to one participant status, e.g. STATUS.IN_PROGRESS. Lists everyone if omitted. */
+  status?: string;
+  /** Shown at the right end of the row. */
+  rightSlot?: React.ReactNode;
+  /** Text before the dropdown. Defaults to the outcome indicators wording. */
+  label?: string;
 }
 
-const DEBOUNCE_MS = 400;
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 20;
 
-const getStatusColors = (status?: string): { bg: string; text: string } => {
-  const s = (status || '').toUpperCase();
-  if (s === 'IN_PROGRESS' || s === 'IN PROGRESS') return { bg: '$blue100', text: '$blue700' };
-  if (s === 'GRADUATED' || s === 'COMPLETED') return { bg: '$success100', text: '$success700' };
-  return { bg: '$gray100', text: '$gray700' };
-};
-
-const ParticipantPicker: React.FC<ParticipantPickerProps> = ({ value, onSelect }) => {
+const ParticipantPicker: React.FC<ParticipantPickerProps> = ({ value, onSelect, status, rightSlot, label }) => {
   const { t } = useLanguage();
   const { user } = useAuth();
-  const [query, setQuery] = useState('');
-  const [open, setOpen] = useState(false);
-  const [results, setResults] = useState<PickedParticipant[]>([]);
-  const [loading, setLoading] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cacheRef = useRef<{ key: string; list: Promise<PickedParticipant[]> } | null>(null);
 
-  const search = useCallback(
-    async (text: string) => {
-      if (!user?.id) return;
-      setLoading(true);
-      try {
-        const response = await getParticipantsList({
-          userId: user.id,
-          page: 1,
-          limit: PAGE_SIZE,
-          search: text || undefined,
+  // The participants API pages before it sorts, so an alphabetical list needs the full set here.
+  // It is loaded once per mount, then searched and handed to the popup one page at a time.
+  const fetchPage = useCallback(
+    async ({ page, limit, search }: PaginatedSelectFetchParams): Promise<PaginatedSelectFetchResult> => {
+      if (!user?.id) return { data: [], total: 0 };
+      const key = `${user.id}:${status || ''}`;
+      if (cacheRef.current?.key !== key) {
+        const list = fetchAllParticipants(String(user.id), status);
+        list.catch(() => {
+          cacheRef.current = null;
         });
-        const list: PickedParticipant[] = (response?.result?.data || []).map((p: any) => ({
-          userId: p.userId,
-          name: p.name,
-          status: p.status,
-        }));
-        setResults(list);
-      } catch {
-        setResults([]);
-      } finally {
-        setLoading(false);
+        cacheRef.current = { key, list };
       }
+      const all = await cacheRef.current.list;
+      const term = (search || '').trim().toLowerCase();
+      const matches = term
+        ? all.filter(p => p.name.toLowerCase().includes(term) || p.userId.includes(term))
+        : all;
+      const start = (page - 1) * limit;
+      return {
+        data: matches.slice(start, start + limit).map(p => ({
+          value: p.userId,
+          label: p.name,
+          name: p.name,
+          detailText: [
+            `ID: ${p.userId}`,
+            `${t('lc.dashboard.outcomes.nationalId')}: ${p.nationalId || '-'}`,
+            `${t('lc.dashboard.outcomes.site')}: ${p.site || '-'}`,
+          ].join('  |  '),
+        })),
+        total: matches.length,
+      };
     },
-    [user?.id],
+    [user?.id, status, t],
   );
 
-  useEffect(() => {
-    if (!open) return undefined;
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => search(query), DEBOUNCE_MS);
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, [query, open, search]);
-
-  const handleOpen = () => {
-    setOpen(prev => !prev);
-    if (!open && results.length === 0) search('');
-  };
-
-  const handleSelect = (participant: PickedParticipant) => {
-    onSelect(participant);
-    setOpen(false);
-    setQuery('');
-  };
-
   return (
-    <VStack space="xs" width="100%" maxWidth={560}>
-      <HStack space="sm" alignItems="center" flexWrap="wrap">
-        <Text fontSize="$sm" color="$textMutedForeground">
-          {t('lc.dashboard.outcomes.viewingDataFor')}
-        </Text>
-
-        <Box flex={1} minWidth={220} maxWidth={350}>
-          <Pressable onPress={handleOpen}>
-            <HStack
-              borderWidth={1}
-              borderColor="$borderColor"
-              borderRadius="$md"
-              bg="$white"
-              px="$3"
-              py="$2.5"
-              justifyContent="space-between"
-              alignItems="center"
-            >
-              <Text fontSize="$sm" color={value ? '$textForeground' : '$textMutedForeground'} numberOfLines={1}>
-                {value ? `${value.name} (ID: ${value.userId})` : t('lc.dashboard.outcomes.selectParticipant')}
-              </Text>
-              <LucideIcon name="ChevronDown" size={16} color="$textMutedForeground" />
-            </HStack>
-          </Pressable>
-        </Box>
-      </HStack>
-
-      {open ? (
-        <Box borderWidth={1} borderColor="$borderColor" borderRadius="$md" bg="$white" overflow="hidden" maxWidth={350}>
-          <Box p="$2" borderBottomWidth={1} borderColor="$borderColor">
-            <Input size="sm">
-              <InputSlot pl="$2">
-                <LucideIcon name="Search" size={14} color="$textMutedForeground" />
-              </InputSlot>
-              <InputField
-                placeholder={t('lc.dashboard.outcomes.searchParticipants')}
-                value={query}
-                onChangeText={setQuery}
-                autoFocus
-              />
-            </Input>
-          </Box>
-
-          <ScrollView maxHeight={220}>
-            {loading ? (
-              <Box p="$3">
-                <Text fontSize="$sm" color="$textMutedForeground">
-                  {t('common.loading')}
-                </Text>
-              </Box>
-            ) : results.length === 0 ? (
-              <Box p="$3">
-                <Text fontSize="$sm" color="$textMutedForeground">
-                  {t('lc.dashboard.outcomes.noParticipantsFound')}
-                </Text>
-              </Box>
-            ) : (
-              results.map(participant => {
-                const colors = getStatusColors(participant.status);
-                return (
-                  <Pressable key={participant.userId} onPress={() => handleSelect(participant)}>
-                    <HStack
-                      px="$3"
-                      py="$2.5"
-                      justifyContent="space-between"
-                      alignItems="center"
-                      borderBottomWidth={1}
-                      borderColor="$borderLight100"
-                    >
-                      <VStack flex={1}>
-                        <Text fontSize="$sm" color="$textForeground" numberOfLines={1}>
-                          {participant.name}
-                        </Text>
-                        <Text fontSize="$xs" color="$textMutedForeground">
-                          {`ID: ${participant.userId}`}
-                        </Text>
-                      </VStack>
-                      {participant.status ? (
-                        <Box bg={colors.bg} borderRadius="$full" px="$2" py="$0.5">
-                          <Text fontSize={10} color={colors.text}>
-                            {participant.status}
-                          </Text>
-                        </Box>
-                      ) : null}
-                    </HStack>
-                  </Pressable>
-                );
-              })
-            )}
-          </ScrollView>
-        </Box>
-      ) : null}
-    </VStack>
+    <HStack space="sm" alignItems="center" flexWrap="wrap" width="100%">
+      <Text fontSize="$sm" color="$textMutedForeground">
+        {label ?? t('lc.dashboard.outcomes.viewingDataFor')}
+      </Text>
+      <Box flex={1} minWidth={220} maxWidth={350}>
+        <PaginatedSelect
+          fetchFn={fetchPage}
+          value={value?.userId}
+          displayValue={value ? `${value.name} (ID: ${value.userId})` : undefined}
+          onChange={(userId, _label, item) => onSelect({ userId, name: item.name })}
+          placeholder={t('lc.dashboard.outcomes.selectParticipant')}
+          modalTitle={t('lc.dashboard.outcomes.selectParticipant')}
+          pageSize={PAGE_SIZE}
+        />
+      </Box>
+      {rightSlot ? <Box ml="auto">{rightSlot}</Box> : null}
+    </HStack>
   );
 };
 

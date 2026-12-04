@@ -12,6 +12,7 @@ import type {
   GraduationOverviewResponse,
   GraduationReadinessResponse,
 } from '../../screens/LcDashboard/utils/graduationTypes';
+import type { CriteriaAnswers, CriteriaFormType } from '@components/ParticipantJourney/types';
 import type {
   FilterOptions,
   GraduationReport,
@@ -125,6 +126,11 @@ export const fetchGraduationReadiness = async (
   });
   return response.data;
 };
+
+export const fetchGraduationAnswers = (
+  participantId: string | number,
+  formType: CriteriaFormType,
+) => getReport<CriteriaAnswers>(BRAC_REPORTING_ENDPOINTS.GRADUATION_ANSWERS, { participantId, formType });
 
 export const deleteAllBracReportingRawData = async (): Promise<unknown> => {
   const path = BRAC_REPORTING_ENDPOINTS.DELETE_RAW_DATA || '/';

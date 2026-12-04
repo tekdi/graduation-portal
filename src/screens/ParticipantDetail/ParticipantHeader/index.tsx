@@ -189,7 +189,10 @@ const ParticipantHeader: React.FC<ParticipantHeaderProps> = ({
         updateEntityDetails({
           userId: `${user?.id}`,
           entityId,
-          entityUpdates: { status: STATUS.ENROLLED },
+          entityUpdates: { 
+            onboarded_at: new Date().toISOString(),
+            status: STATUS.ENROLLED 
+          },
         }),
       ]);
       if (!(projResult as any)?._id) {
@@ -429,7 +432,7 @@ const ParticipantHeader: React.FC<ParticipantHeaderProps> = ({
       return (
         <Button
           onPress={handleEnrollParticipant}
-          isDisabled={!areAllTasksCompleted || isEnrolling}
+          //isDisabled={!areAllTasksCompleted || isEnrolling}
           {...participantHeaderStyles.solidButtonPrimary}
           $md-width="auto"
           size="sm"
