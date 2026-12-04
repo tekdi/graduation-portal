@@ -457,6 +457,16 @@ const PaginatedSelect: React.FC<PaginatedSelectProps> = ({
                         >
                           {itemLabel}
                         </Text>
+                        {item.detailText ? (
+                          <Text
+                            fontSize={10}
+                            fontFamily="Inter"
+                            color="$textLight400"
+                            numberOfLines={2}
+                          >
+                            {item.detailText}
+                          </Text>
+                        ) : null}
                         {secondaryText && (
                           <Text
                             fontSize="$xs"

@@ -1,6 +1,10 @@
 import React from 'react';
 import { ScrollView } from 'react-native';
 import { Button, ButtonText, HStack, Input, InputField, Pressable, Text, VStack } from '@ui';
+import CriterionEvidence from '@components/CriterionEvidence';
+import ParticipantJourney from '@components/ParticipantJourney';
+import { criterionStatusKey } from '@components/CriterionEvidence/statusLabel';
+import { useLanguage } from '@contexts/LanguageContext';
 import type { ParticipantDetailReport, ParticipantPage, ParticipantRow } from '../types';
 import { PARTICIPANT_METRICS, formatLabel, formatMetric, formatValue } from '../utils/format';
 import { participantsReportStyles as styles } from '../Styles';
@@ -119,6 +123,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export const ParticipantDetail = ({ report }: { report: ParticipantDetailReport }) => {
+  const { t } = useLanguage();
   const { participant, readiness, outcomes } = report;
   return (
     <VStack space="md" width="100%">
@@ -138,6 +143,8 @@ export const ParticipantDetail = ({ report }: { report: ParticipantDetailReport 
         </Text>
       </VStack>
 
+      <ParticipantJourney key={participant.id} participantId={participant.id} journey={report.journey} />
+
       <SectionCard
         title="Graduation Readiness"
         subtitle={`${readiness.achievedCount} of ${readiness.totalIndicators} applicable criteria achieved · ${formatLabel(
@@ -149,10 +156,11 @@ export const ParticipantDetail = ({ report }: { report: ParticipantDetailReport 
             <HStack justifyContent="space-between" space="md">
               <Text {...styles.rowLabel}>{indicator.name}</Text>
               <Text {...styles.rowValue} color={STATUS_COLORS[indicator.status] as any}>
-                {formatLabel(indicator.status)}
+                {t(criterionStatusKey(indicator.status, indicator.reason, indicator.evidence))}
               </Text>
             </HStack>
             <Text {...styles.mutedText}>{indicator.target}</Text>
+            <CriterionEvidence evidence={indicator.evidence} />
           </VStack>
         ))}
       </SectionCard>

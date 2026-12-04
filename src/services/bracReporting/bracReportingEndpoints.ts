@@ -8,6 +8,8 @@ export const BRAC_REPORTING_ENDPOINTS = {
   GRADUATION_OVERVIEW: 'lc-dashboard/graduation-overview',
   /** GET — fetch a single participant's graduation readiness checklist (?participantId=...). */
   GRADUATION_READINESS: 'lc-dashboard/graduation-readiness',
+  /** GET — criteria answers of one participant's submissions (?participantId=...&formType=...). */
+  GRADUATION_ANSWERS: 'lc-dashboard/graduation-answers',
   /** DELETE — remove all stored raw reporting data. Path unconfirmed against the live backend. */
   DELETE_RAW_DATA: '',
   /*
