@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Box, VStack, Text, Pressable, LucideIcon } from '@ui';
 import { useLanguage } from '@contexts/LanguageContext';
 import logger from '@utils/logger';
+import FilterSummary from '../DashboardFilters/FilterSummary';
+import type { LcDashboardFilters } from '../DashboardFilters';
 import ParticipantPicker, { type PickedParticipant } from '../ParticipantPicker';
 import OutcomeOverviewCards from './OutcomeOverviewCards';
 import OutcomeTrends from './OutcomeTrends';
@@ -9,7 +11,7 @@ import IncomeSourcesBreakdown from './IncomeSourcesBreakdown';
 import { fetchParticipantOutcomes } from '../../../../services/bracReporting/bracReportingService';
 import type { ParticipantOutcomesResponse } from '../../utils/outcomesTypes';
 
-const OutcomesTab: React.FC = () => {
+const OutcomesTab: React.FC<{ filters: LcDashboardFilters }> = ({ filters }) => {
   const { t } = useLanguage();
   const [participant, setParticipant] = useState<PickedParticipant | null>(null);
   const [response, setResponse] = useState<ParticipantOutcomesResponse | null>(null);
@@ -42,10 +44,17 @@ const OutcomesTab: React.FC = () => {
     }
   }, [participant, loadOutcomes]);
 
+  // A participant outside the new gender / pathway filter drops out of the view.
+  useEffect(() => {
+    setParticipant(null);
+    setResponse(null);
+  }, [filters.gender, filters.pathway]);
+
   const data = response?.data;
 
   return (
     <VStack space="lg" width="100%">
+      <FilterSummary subject={t('lc.dashboard.tabs.outcomes')} filters={filters} />
       <Box bg="$white" borderRadius="$xl" borderWidth={1} borderColor="$borderColor" p="$4">
         <Text fontSize="$md" fontWeight="$semibold" color="$textForeground" mb="$1">
           {t('lc.dashboard.outcomes.title')}
@@ -53,7 +62,12 @@ const OutcomesTab: React.FC = () => {
         <Text fontSize="$sm" color="$textMutedForeground" mb="$3">
           {t('lc.dashboard.outcomes.description')}
         </Text>
-        <ParticipantPicker value={participant} onSelect={setParticipant} />
+        <ParticipantPicker
+          value={participant}
+          onSelect={setParticipant}
+          gender={filters.gender}
+          pathway={filters.pathway}
+        />
       </Box>
 
       {!participant ? (

@@ -3,12 +3,18 @@ import { Box, HStack, VStack, Text, Pressable, LucideIcon } from '@ui';
 import { useLanguage } from '@contexts/LanguageContext';
 import logger from '@utils/logger';
 import { STATUS } from '@constants/app.constant';
+import type { LcDashboardFilters } from '../DashboardFilters';
 import ParticipantPicker, { type PickedParticipant } from '../ParticipantPicker';
 import IndividualGraduationReadiness from '../GraduationCriteriaTab/IndividualGraduationReadiness';
 import { fetchGraduationReadiness } from '../../../../services/bracReporting/bracReportingService';
 import type { GraduationReadinessResponse } from '../../utils/graduationTypes';
 
-const IndividualReadinessTab: React.FC = () => {
+interface IndividualReadinessTabProps {
+  filters: LcDashboardFilters;
+  scoped?: boolean;
+}
+
+const IndividualReadinessTab: React.FC<IndividualReadinessTabProps> = ({ filters, scoped = false }) => {
   const { t } = useLanguage();
 
   const [participant, setParticipant] = useState<PickedParticipant | null>(null);
@@ -35,6 +41,12 @@ const IndividualReadinessTab: React.FC = () => {
     [t],
   );
 
+  // A participant outside the new gender / pathway filter drops out of the view.
+  useEffect(() => {
+    setParticipant(null);
+    setReadiness(null);
+  }, [filters.gender, filters.pathway, filters.provinceId, filters.siteId, filters.coachId, filters.dateFrom, filters.dateTo]);
+
   useEffect(() => {
     if (participant) {
       setShowJourney(false);
@@ -53,6 +65,9 @@ const IndividualReadinessTab: React.FC = () => {
           value={participant}
           onSelect={setParticipant}
           status={STATUS.IN_PROGRESS}
+          gender={filters.gender}
+          pathway={filters.pathway}
+          scope={scoped ? filters : undefined}
           label={t('lc.dashboard.graduation.viewingIndividualReadinessFor')}
           rightSlot={
             readiness?.data && !readinessLoading ? (

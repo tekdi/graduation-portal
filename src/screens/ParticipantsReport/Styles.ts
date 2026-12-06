@@ -35,13 +35,13 @@ export const participantsReportStyles = {
   },
   filterLabel: {
     fontSize: '$xs',
-    fontWeight: '$semibold',
+    fontWeight: '$medium',
     color: '$textMutedForeground',
     mb: '$1',
   },
   pageTitle: {
-    fontSize: '$xl',
-    fontWeight: '$semibold',
+    fontSize: '$lg',
+    fontWeight: '$medium',
     color: '$textForeground',
   },
   sectionCard: {
@@ -58,7 +58,7 @@ export const participantsReportStyles = {
   },
   sectionTitle: {
     fontSize: '$md',
-    fontWeight: '$semibold',
+    fontWeight: '$medium',
     color: '$textForeground',
   },
   mutedText: textMuted,
@@ -76,17 +76,17 @@ export const participantsReportStyles = {
   },
   statLabel: {
     fontSize: '$xs',
-    fontWeight: '$semibold',
+    fontWeight: '$medium',
     color: '$textMutedForeground',
   },
   statValue: {
     fontSize: '$2xl',
-    fontWeight: '$bold',
+    fontWeight: '$semibold',
     color: '$textForeground',
   },
   statUnavailable: {
     fontSize: '$md',
-    fontWeight: '$semibold',
+    fontWeight: '$medium',
     color: '$textMutedForeground',
   },
   heroValue: {
@@ -96,13 +96,13 @@ export const participantsReportStyles = {
   },
   rowLabel: {
     fontSize: '$sm',
-    fontWeight: '$medium',
-    color: '$textForeground',
+    fontWeight: '$normal',
+    color: '$textMutedForeground',
     flex: 1,
   },
   rowValue: {
     fontSize: '$sm',
-    fontWeight: '$semibold',
+    fontWeight: '$medium',
     color: '$textForeground',
   },
   barTrack: {
@@ -123,17 +123,17 @@ export const participantsReportStyles = {
   linkIcon: {
     p: '$2',
     borderRadius: '$lg',
-    bg: '$backgroundLight100',
+    bg: '$primary100',
   },
   badge: {
     alignSelf: 'flex-start',
     fontSize: '$xs',
-    fontWeight: '$semibold',
-    color: '$textForeground',
-    bg: '$backgroundLight100',
-    borderRadius: '$md',
-    px: '$2',
-    py: '$1',
+    fontWeight: '$medium',
+    color: '$primary600',
+    bg: '$primary100',
+    borderRadius: '$full',
+    px: '$2.5',
+    py: '$0.5',
   },
   chip: {
     px: '$4',
@@ -151,12 +151,12 @@ export const participantsReportStyles = {
   },
   chipTextActive: {
     fontSize: '$sm',
-    fontWeight: '$semibold',
+    fontWeight: '$medium',
     color: '$white',
   },
   chipTextInactive: {
     fontSize: '$sm',
-    fontWeight: '$semibold',
+    fontWeight: '$medium',
     color: '$textForeground',
   },
   searchInput: {
@@ -186,7 +186,7 @@ export const participantsReportStyles = {
   },
   headerCell: {
     fontSize: '$xs',
-    fontWeight: '$semibold',
+    fontWeight: '$medium',
     color: '$textMutedForeground',
   },
   cell: {

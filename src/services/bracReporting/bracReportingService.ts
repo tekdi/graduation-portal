@@ -91,13 +91,57 @@ const createReportingClient = (): AxiosInstance => {
 
 const reportingClient = createReportingClient();
 
+export interface LcDashboardOverviewFilters {
+  timeWindow?: string;
+  gender?: string;
+  pathway?: string;
+  /** Scope narrowing for supervisor / admin views; each is a single source id. */
+  provinceId?: string;
+  siteId?: string;
+  coachId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+const toScopeParams = (filters: LcDashboardOverviewFilters) => ({
+  ...(filters.provinceId ? { provinceIds: filters.provinceId } : {}),
+  ...(filters.siteId ? { siteIds: filters.siteId } : {}),
+  ...(filters.coachId ? { coachIds: filters.coachId } : {}),
+  ...(filters.gender ? { gender: filters.gender } : {}),
+  ...(filters.pathway ? { pathway: filters.pathway } : {}),
+  ...(filters.dateFrom ? { dateFrom: filters.dateFrom } : {}),
+  ...(filters.dateTo ? { dateTo: filters.dateTo } : {}),
+});
+
+/** Overview of one coach (coachId given) or of everything the caller's role may see (omitted). */
 export const fetchLcDashboardOverview = async (
-  coachId: string | number,
+  coachId: string | number | undefined,
+  filters: LcDashboardOverviewFilters = {},
 ): Promise<LcDashboardOverviewResponse> => {
   const response = await reportingClient.get(BRAC_REPORTING_ENDPOINTS.OVERVIEW, {
-    params: { coachId },
+    params: {
+      ...(coachId !== undefined ? { coachId } : toScopeParams(filters)),
+      ...(coachId !== undefined && filters.gender ? { gender: filters.gender } : {}),
+      ...(coachId !== undefined && filters.pathway ? { pathway: filters.pathway } : {}),
+      ...(filters.timeWindow && filters.timeWindow !== 'all' ? { timeWindow: filters.timeWindow } : {}),
+    },
   });
   return response.data;
+};
+
+/** Source ids of the coach's participants matching the gender / pathway filters. */
+export const fetchLcParticipantIds = async (
+  coachId: string | number,
+  filters: { gender?: string; pathway?: string },
+): Promise<string[]> => {
+  const response = await reportingClient.get(BRAC_REPORTING_ENDPOINTS.PARTICIPANT_IDS, {
+    params: {
+      coachId,
+      ...(filters.gender ? { gender: filters.gender } : {}),
+      ...(filters.pathway ? { pathway: filters.pathway } : {}),
+    },
+  });
+  return response.data?.data?.participantIds ?? [];
 };
 
 export const fetchParticipantOutcomes = async (
@@ -109,13 +153,35 @@ export const fetchParticipantOutcomes = async (
   return response.data;
 };
 
-export const fetchGraduationOverview = async (
-  coachId: string | number,
+/** Graduation criteria for the caller's scope; the same API serves coach, supervisor, admin and report manager. */
+export const fetchGraduationCriteria = async (
+  filters: LcDashboardOverviewFilters = {},
 ): Promise<GraduationOverviewResponse> => {
-  const response = await reportingClient.get(BRAC_REPORTING_ENDPOINTS.GRADUATION_OVERVIEW, {
-    params: { coachId },
+  const response = await reportingClient.get(BRAC_REPORTING_ENDPOINTS.GRADUATION_CRITERIA, {
+    params: toScopeParams(filters),
   });
   return response.data;
+};
+
+export interface GraduationScopeParticipant {
+  id: string;
+  name: string;
+  gender: string | null;
+  pathway: string | null;
+  status: string;
+  province: string | null;
+  site: string | null;
+  coach: string | null;
+}
+
+/** Participants within the caller's scope, for the individual readiness picker. */
+export const fetchGraduationScopeParticipants = async (
+  filters: LcDashboardOverviewFilters = {},
+): Promise<GraduationScopeParticipant[]> => {
+  const response = await reportingClient.get(BRAC_REPORTING_ENDPOINTS.GRADUATION_CRITERIA_PARTICIPANTS, {
+    params: toScopeParams(filters),
+  });
+  return response.data?.data?.participants ?? [];
 };
 
 export const fetchGraduationReadiness = async (

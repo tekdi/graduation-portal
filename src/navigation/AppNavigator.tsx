@@ -26,6 +26,7 @@ const lazyScreen = (
 ): ScreenComponent => lazy(loader) as unknown as ScreenComponent;
 
 const LcDashboardScreen = lazyScreen(() => import('../screens/LcDashboard'));
+const CoachDashboardScreen = lazyScreen(() => import('../screens/CoachDashboard'));
 const UserManagementScreen = lazyScreen(() => import('../screens/UserManagement'));
 const SelectLanguageScreen = lazyScreen(() => import('../screens/Language/Index'));
 const WelcomePage = lazyScreen(() => import('../screens/Welcome'));
@@ -102,6 +103,7 @@ const getAccessPages = (
         },
         { name: 'admin-dashboard', path: '/admin-dashboard', component: AdminDashboard },
         { name: 'participants-report', path: '/participants-report', component: ParticipantsReport },
+        { name: 'coach-dashboard', path: '/coach-dashboard', component: CoachDashboardScreen },
         {
           name: 'template-management',
           path: '/template-managemnt',
@@ -145,6 +147,7 @@ const getAccessPages = (
         },
         { name: 'admin-dashboard', path: '/admin-dashboard', component: AdminDashboard },
         { name: 'participants-report', path: '/participants-report', component: ParticipantsReport },
+        { name: 'coach-dashboard', path: '/coach-dashboard', component: CoachDashboardScreen },
         {
           name: 'assign-users',
           path: '/assign-users',
@@ -178,6 +181,7 @@ const getAccessPages = (
       // Reports and dashboards only, no user management or other admin pages
       return [
         { name: 'participants-report', path: '/', component: ParticipantsReport },
+        { name: 'coach-dashboard', path: '/coach-dashboard', component: CoachDashboardScreen },
       ];
     case 'lc':
       return [

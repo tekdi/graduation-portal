@@ -1,7 +1,7 @@
 import { getParticipantsList } from '../../../../services/participantService';
 
 /** Largest page the participants API serves. */
-const API_PAGE_SIZE = 100;
+const API_PAGE_SIZE = 25;
 
 /** Reads a plain value or a `{ label }` / `{ name }` object as text. */
 const pickText = (value: any): string => {

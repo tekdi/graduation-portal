@@ -3,7 +3,6 @@ import { Platform } from 'react-native';
 import { Button, ButtonText, HStack, LucideIcon, Pressable, Text, VStack, useAlert } from '@ui';
 import TitleHeader from '@components/TitleHeader';
 import {
-  fetchGraduationReport,
   fetchOutcomeReport,
   fetchOutputReport,
   fetchReportFilterOptions,
@@ -15,7 +14,6 @@ import { useReport } from './utils/useReport';
 import {
   ExportDocument,
   downloadCsv,
-  graduationTables,
   participantDetailTables,
   participantTables,
   printReport,
@@ -24,7 +22,8 @@ import {
 import { formatLabel } from './utils/format';
 import FilterBar from './components/FilterBar';
 import TopicView from './components/TopicView';
-import GraduationView from './components/GraduationView';
+import GraduationCriteriaTab from '../LcDashboard/components/GraduationCriteriaTab';
+import { DEFAULT_LC_FILTERS } from '../LcDashboard/components/DashboardFilters';
 import { ParticipantDetail, ParticipantTable } from './components/ParticipantsView';
 import { LinkCard, ReportState } from './components/Common';
 import { participantsReportStyles as styles } from './Styles';
@@ -135,9 +134,6 @@ const ParticipantsReport = () => {
   const outcome = useReport(keyFor(section === 'outcome', 'outcome'), () =>
     fetchOutcomeReport(activeFilters),
   );
-  const graduation = useReport(keyFor(section === 'graduation', 'graduation'), () =>
-    fetchGraduationReport(activeFilters),
-  );
   const participants = useReport(
     keyFor(section === 'participants' && !participantId, `participants|${search}|${page}`),
     () => fetchReportParticipants(activeFilters, { search, page, limit: PAGE_SIZE }),
@@ -193,11 +189,6 @@ const ParticipantsReport = () => {
         topicTables(topic ? [topic] : topics),
       );
     }
-    if (section === 'graduation') {
-      return graduation.data
-        ? document(SECTION_TITLES.graduation, graduationTables(graduation.data))
-        : null;
-    }
     if (section === 'participants' && participantId) {
       if (!participant.data) return null;
       return {
@@ -234,7 +225,6 @@ const ParticipantsReport = () => {
   const exportable =
     (section === 'output' && !!output.data) ||
     (section === 'outcome' && !!outcome.data) ||
-    (section === 'graduation' && !!graduation.data) ||
     (section === 'participants' &&
       (participantId ? !!participant.data : !!participants.data?.total));
 
@@ -263,13 +253,11 @@ const ParticipantsReport = () => {
         <TopicView key={`${section}-${topic.id}`} topic={topic} />
       ) : (
         <VStack space="md" width="100%">
-          <VStack>
-            <Text {...styles.pageTitle}>Select a Topic</Text>
-            <Text {...styles.mutedText}>
-              {topicReport.data
-                ? `${topicReport.data.participantCount.toLocaleString()} participants match the current filters`
-                : ''}
+          <VStack my={24}>
+            <Text {...styles.pageTitle} fontSize={16} fontWeight="$normal">
+              Select a Topic
             </Text>
+            <Text {...styles.mutedText}>Choose a topic to view detailed indicators and analytics</Text>
           </VStack>
           <HStack {...styles.grid}>
             {topics.map(item => (
@@ -299,9 +287,13 @@ const ParticipantsReport = () => {
     if (section === 'home') {
       return (
         <VStack space="md" width="100%">
-          <VStack>
-            <Text {...styles.pageTitle}>Select Indicator Type</Text>
-            <Text {...styles.mutedText}>Choose what you want to review</Text>
+          <VStack my={24}>
+            <Text {...styles.pageTitle} fontSize={16} fontWeight="$normal">
+              Select Indicator Type
+            </Text>
+            <Text {...styles.mutedText}>
+              Choose between Output or Outcome indicators to view relevant topics
+            </Text>
           </VStack>
           <HStack {...styles.grid}>
             {SECTION_LINKS.map(link => (
@@ -321,9 +313,19 @@ const ParticipantsReport = () => {
     if (section === 'output' || section === 'outcome') return renderTopics();
     if (section === 'graduation') {
       return (
-        <ReportState loading={graduation.loading} error={graduation.error} onRetry={graduation.retry}>
-          {graduation.data && <GraduationView report={graduation.data} />}
-        </ReportState>
+        <GraduationCriteriaTab
+          scoped
+          filters={{
+            ...DEFAULT_LC_FILTERS,
+            provinceId: activeFilters.provinceId,
+            siteId: activeFilters.siteId,
+            coachId: activeFilters.coachId,
+            gender: activeFilters.gender,
+            pathway: activeFilters.pathway,
+            dateFrom: activeFilters.dateFrom,
+            dateTo: activeFilters.dateTo,
+          }}
+        />
       );
     }
     if (participantId) {

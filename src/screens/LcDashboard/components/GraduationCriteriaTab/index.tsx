@@ -1,32 +1,34 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Box, VStack, Text } from '@ui';
 import { useLanguage } from '@contexts/LanguageContext';
-import { useAuth } from '@contexts/AuthContext';
 import logger from '@utils/logger';
 import GraduationReadinessCards from '../GraduationReadinessCards';
 import GraduationRateSummary from './GraduationRateSummary';
+import FilterSummary from '../DashboardFilters/FilterSummary';
+import type { LcDashboardFilters } from '../DashboardFilters';
+import IndividualReadinessTab from '../IndividualReadinessTab';
 import IndicatorDistributionGrid from './IndicatorDistributionGrid';
-import { fetchGraduationOverview } from '../../../../services/bracReporting/bracReportingService';
+import { fetchGraduationCriteria } from '../../../../services/bracReporting/bracReportingService';
 import type { GraduationOverviewResponse } from '../../utils/graduationTypes';
 
-const GraduationCriteriaTab: React.FC = () => {
+interface GraduationCriteriaTabProps {
+  filters: LcDashboardFilters;
+  /** True on the supervisor / admin Coach page, where participants come from the scoped API. */
+  scoped?: boolean;
+}
+
+const GraduationCriteriaTab: React.FC<GraduationCriteriaTabProps> = ({ filters, scoped = false }) => {
   const { t } = useLanguage();
-  const { user } = useAuth();
-  const coachId = user?.id;
 
   const [overview, setOverview] = useState<GraduationOverviewResponse | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [overviewError, setOverviewError] = useState<string | null>(null);
 
   const loadOverview = useCallback(async () => {
-    if (!coachId) {
-      setOverviewError(t('lc.dashboard.missingCoachId'));
-      return;
-    }
     setOverviewLoading(true);
     setOverviewError(null);
     try {
-      const result = await fetchGraduationOverview(coachId);
+      const result = await fetchGraduationCriteria(filters);
       setOverview(result);
     } catch (err: any) {
       logger.error('Failed to fetch graduation overview', err);
@@ -34,7 +36,7 @@ const GraduationCriteriaTab: React.FC = () => {
     } finally {
       setOverviewLoading(false);
     }
-  }, [coachId, t]);
+  }, [filters.gender, filters.pathway, filters.provinceId, filters.siteId, filters.coachId, filters.dateFrom, filters.dateTo, t]);
 
   useEffect(() => {
     loadOverview();
@@ -44,6 +46,7 @@ const GraduationCriteriaTab: React.FC = () => {
 
   return (
     <VStack space="lg" width="100%">
+      <FilterSummary subject={t('lc.dashboard.tabs.graduationCriteria')} filters={filters} />
       {overviewLoading && !data ? (
         <Text fontSize="$sm" color="$textMutedForeground">
           {t('common.loading')}
@@ -56,11 +59,18 @@ const GraduationCriteriaTab: React.FC = () => {
         </Box>
       ) : data ? (
         <>
-          <GraduationReadinessCards data={data} />
           <GraduationRateSummary data={data} />
-          <IndicatorDistributionGrid distribution={data.indicatorDistribution} />
+          <GraduationReadinessCards data={data} />
         </>
       ) : null}
+
+            {data ? (
+        <IndicatorDistributionGrid distribution={data.indicatorDistribution} />
+      ) : null}
+
+      <Box borderTopWidth={1} borderColor="$borderLight200" pt="$2" />
+
+      <IndividualReadinessTab filters={filters} scoped={scoped} />
     </VStack>
   );
 };

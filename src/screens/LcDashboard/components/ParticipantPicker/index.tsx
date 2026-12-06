@@ -5,12 +5,18 @@ import { useLanguage } from '@contexts/LanguageContext';
 import { useAuth } from '@contexts/AuthContext';
 import type { PaginatedSelectFetchParams, PaginatedSelectFetchResult } from '@constants/USER_MANAGEMENT';
 import { fetchAllParticipants } from './fetchAllParticipants';
+import {
+  fetchGraduationScopeParticipants,
+  fetchLcParticipantIds,
+  type LcDashboardOverviewFilters,
+} from '../../../../services/bracReporting/bracReportingService';
 
 export interface PickedParticipant {
   userId: string;
   name: string;
   nationalId?: string;
   site?: string;
+  coach?: string;
 }
 
 interface ParticipantPickerProps {
@@ -22,11 +28,16 @@ interface ParticipantPickerProps {
   rightSlot?: React.ReactNode;
   /** Text before the dropdown. Defaults to the outcome indicators wording. */
   label?: string;
+  /** Narrow the list to participants of this gender / pathway (empty means all). */
+  gender?: string;
+  pathway?: string;
+  /** Supervisor / admin view: list every participant in the caller's scope from the scoped API. */
+  scope?: LcDashboardOverviewFilters;
 }
 
 const PAGE_SIZE = 20;
 
-const ParticipantPicker: React.FC<ParticipantPickerProps> = ({ value, onSelect, status, rightSlot, label }) => {
+const ParticipantPicker: React.FC<ParticipantPickerProps> = ({ value, onSelect, status, rightSlot, label, gender, pathway, scope }) => {
   const { t } = useLanguage();
   const { user } = useAuth();
   const cacheRef = useRef<{ key: string; list: Promise<PickedParticipant[]> } | null>(null);
@@ -36,9 +47,24 @@ const ParticipantPicker: React.FC<ParticipantPickerProps> = ({ value, onSelect, 
   const fetchPage = useCallback(
     async ({ page, limit, search }: PaginatedSelectFetchParams): Promise<PaginatedSelectFetchResult> => {
       if (!user?.id) return { data: [], total: 0 };
-      const key = `${user.id}:${status || ''}`;
+      const key = `${user.id}:${status || ''}:${gender || ''}:${pathway || ''}:${JSON.stringify(scope || {})}`;
       if (cacheRef.current?.key !== key) {
-        const list = fetchAllParticipants(String(user.id), status);
+        const list = (async () => {
+          if (scope) {
+            const rows = await fetchGraduationScopeParticipants({ ...scope, gender, pathway });
+            return rows.map(row => ({
+              userId: row.id,
+              name: row.name,
+              site: row.site || '',
+              coach: row.coach || '',
+              nationalId: '',
+            }));
+          }
+          const everyone = await fetchAllParticipants(String(user.id), status);
+          if (!gender && !pathway) return everyone;
+          const allowed = new Set(await fetchLcParticipantIds(user.id, { gender, pathway }));
+          return everyone.filter(p => allowed.has(p.userId));
+        })();
         list.catch(() => {
           cacheRef.current = null;
         });
@@ -59,12 +85,13 @@ const ParticipantPicker: React.FC<ParticipantPickerProps> = ({ value, onSelect, 
             `ID: ${p.userId}`,
             `${t('lc.dashboard.outcomes.nationalId')}: ${p.nationalId || '-'}`,
             `${t('lc.dashboard.outcomes.site')}: ${p.site || '-'}`,
+            ...(p.coach ? [`${t('lc.dashboard.filters.coach')}: ${p.coach}`] : []),
           ].join('  |  '),
         })),
         total: matches.length,
       };
     },
-    [user?.id, status, t],
+    [user?.id, status, gender, pathway, scope, t],
   );
 
   return (
