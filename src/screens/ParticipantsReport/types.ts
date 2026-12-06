@@ -41,15 +41,31 @@ export interface ReportCard {
   detail?: string;
   /** Set when the indicator cannot be calculated; holds the reason. */
   unavailable?: string;
+  /** Short rating shown under the value, e.g. "High reach". */
+  badge?: string;
+  /** Colours the value: danger (red), success (green) or warning (orange). */
+  tone?: Tone;
+  /** Shown instead of the number, for text values such as a list of categories. */
+  text?: string;
+  /** Hex colour for the value; takes precedence over `tone`. */
+  color?: string;
+  /** Background tint of the card. */
+  tint?: string;
 }
+
+export type Tone = 'danger' | 'success' | 'warning';
 
 export interface ReportChart {
   id: string;
   title: string;
-  type: 'trend' | 'breakdown';
+  type: 'trend' | 'breakdown' | 'pie';
   unit: ValueUnit;
   categories: string[];
-  series: { id: string; label: string; data: (number | null)[] }[];
+  yLabel?: string;
+  subtitle?: string;
+  /** Slice colours of a pie chart, in category order. */
+  colors?: string[];
+  series: { id: string; label: string; data: (number | null)[]; tooltips?: string[]; color?: string; dashed?: boolean }[];
 }
 
 export interface ReportTopic {
@@ -58,6 +74,39 @@ export interface ReportTopic {
   description: string;
   cards: ReportCard[];
   charts: ReportChart[];
+  /** Heading and bullet points of the Key Insights box under the Snapshot cards. */
+  insightsTitle?: string;
+  insights?: string[];
+  /** One tone per insight, colouring its bullet. */
+  insightTones?: Tone[];
+  /** Hex colour per insight bullet; takes precedence over `insightTones`. */
+  insightColors?: string[];
+  /** When present the Graphs tab shows these numbered sections instead of `charts`. */
+  sections?: ReportSection[];
+  /** Titled groups of cards shown on Snapshot instead of `cards`. */
+  cardGroups?: { id: string; title: string; cards: ReportCard[] }[];
+  /** Topic whose data is not ready; shown as "Coming Soon" instead of tabs. */
+  comingSoon?: boolean;
+  /** Coloured rows with a count and share badge, shown on Snapshot under the cards. */
+  reasonBreakdown?: { title: string; items: { label: string; count: number; percent: number; color: string }[] };
+}
+
+export interface ReportSection {
+  id: string;
+  title: string;
+  subtitle?: string;
+  /** Cards shown above the chart. */
+  cards?: ReportCard[];
+  chart?: ReportChart;
+  /** Several charts in one section; used instead of `chart`. */
+  charts?: ReportChart[];
+  /** Figures shown in a strip under the chart, tinted with `tint`. */
+  summary?: { label: string; value: string; color?: string }[];
+  tint?: string;
+  /** Banner shown above this section, e.g. the start of a pathway. */
+  groupLabel?: string;
+  groupColor?: string;
+  groupTint?: string;
 }
 
 export interface TopicReport {

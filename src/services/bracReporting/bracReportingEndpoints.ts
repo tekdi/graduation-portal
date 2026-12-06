@@ -2,12 +2,18 @@
 export const BRAC_REPORTING_ENDPOINTS = {
   /** GET — fetch the LC dashboard overview for a coach (?coachId=...). */
   OVERVIEW: 'lc-dashboard/overview',
+  /** GET — source ids of a coach's participants matching gender/pathway (?coachId=...). */
+  PARTICIPANT_IDS: 'lc-dashboard/participants',
   /** GET — fetch a single participant's outcome indicators (?participantId=...). */
   OUTCOMES: 'lc-dashboard/outcomes',
   /** GET — fetch the coach-level graduation overview (?coachId=...). */
   GRADUATION_OVERVIEW: 'lc-dashboard/graduation-overview',
+  /** GET — graduation criteria dashboard for the caller's scope (any role); filters: provinceIds, siteIds, coachIds, gender, pathway. */
+  GRADUATION_CRITERIA: 'graduation-criteria',
+  /** GET — participants in the caller's scope (same filters), for the individual readiness picker. */
+  GRADUATION_CRITERIA_PARTICIPANTS: 'graduation-criteria/participants',
   /** GET — fetch a single participant's graduation readiness checklist (?participantId=...). */
-  GRADUATION_READINESS: 'lc-dashboard/graduation-readiness',
+  GRADUATION_READINESS: 'graduation-readiness',
   /** GET — criteria answers of one participant's submissions (?participantId=...&formType=...). */
   GRADUATION_ANSWERS: 'lc-dashboard/graduation-answers',
   /** DELETE — remove all stored raw reporting data. Path unconfirmed against the live backend. */

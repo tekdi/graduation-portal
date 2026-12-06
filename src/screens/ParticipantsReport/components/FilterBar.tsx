@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { HStack, LucideIcon, Pressable, Select, Text, VStack } from '@ui';
+import { Box, HStack, LucideIcon, Pressable, Select, Text } from '@ui';
 import DatePicker from '@components/ui/Inputs/DatePicker';
 import { getProvincesList, getSitesByProvince } from '../../../services/usersService';
 import type { FilterOptions, ReportFilters } from '../types';
@@ -25,29 +25,26 @@ const loadSites = async (provinceId: string) => {
   }
 };
 
-const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <VStack {...styles.filterItem}>
-    <Text {...styles.filterLabel}>{label}</Text>
+const Field = ({ children }: { children: React.ReactNode }) => (
+  <Box minWidth={150} flexGrow={1} flexBasis={150} maxWidth={220}>
     {children}
-  </VStack>
+  </Box>
 );
 
 const FilterSelect = ({
-  label,
   allLabel,
   options,
   value,
   onChange,
   disabled,
 }: {
-  label: string;
   allLabel: string;
   options: Option[];
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
 }) => (
-  <Field label={label}>
+  <Field>
     <Select
       options={[{ label: allLabel, value: ALL }, ...options]}
       value={value || ALL}
@@ -104,39 +101,47 @@ const FilterBar = ({
     ? [{ label: options.province.name, value: options.province.id }]
     : [];
 
-  return (
-    <VStack {...styles.filterCard}>
-      <HStack alignItems="center" justifyContent="space-between">
-        <HStack alignItems="center" space="sm">
-          <LucideIcon name="Filter" size={18} />
-          <Text {...styles.sectionTitle}>Filters</Text>
-        </HStack>
-        <Pressable onPress={onClear} accessibilityRole="button">
-          <Text {...styles.mutedText}>Clear</Text>
-        </Pressable>
-      </HStack>
+  const hasFilters =
+    !!filters.dateFrom ||
+    !!filters.dateTo ||
+    (!locked && !!filters.provinceId) ||
+    !!filters.siteId ||
+    !!filters.coachId ||
+    !!filters.gender ||
+    !!filters.pathway;
 
-      <HStack {...styles.grid}>
-        <Field label="Enrolled from">
+  return (
+    <Box>
+      <HStack
+        bg="$white"
+        borderRadius="$xl"
+        borderWidth={1}
+        borderColor="$borderColor"
+        p="$3"
+        gap="$3"
+        flexWrap="wrap"
+        alignItems="center"
+      >
+        <LucideIcon name="Filter" size={16} color="$primary600" />
+        <Field>
           <DatePicker
             value={filters.dateFrom}
             onChange={dateFrom => onChange({ dateFrom })}
-            placeholder="From date"
+            placeholder="Enrolled from"
             valueFormat="YYYY-MM-DD"
             maximumDate={filters.dateTo ? new Date(`${filters.dateTo}T00:00:00`) : undefined}
           />
         </Field>
-        <Field label="Enrolled to">
+        <Field>
           <DatePicker
             value={filters.dateTo}
             onChange={dateTo => onChange({ dateTo })}
-            placeholder="To date"
+            placeholder="Enrolled to"
             valueFormat="YYYY-MM-DD"
             minimumDate={filters.dateFrom ? new Date(`${filters.dateFrom}T00:00:00`) : undefined}
           />
         </Field>
         <FilterSelect
-          label="Province"
           allLabel="All Provinces"
           options={locked ? lockedProvince : provinces}
           value={provinceId}
@@ -145,7 +150,6 @@ const FilterBar = ({
           disabled={locked}
         />
         <FilterSelect
-          label="Site"
           allLabel="All Sites"
           options={sites}
           value={filters.siteId}
@@ -153,14 +157,12 @@ const FilterBar = ({
           disabled={!provinceId}
         />
         <FilterSelect
-          label="Coach"
           allLabel="All Coaches"
           options={(options?.coaches || []).map(coach => ({ label: coach.name, value: coach.id }))}
           value={filters.coachId}
           onChange={coachId => onChange({ coachId })}
         />
         <FilterSelect
-          label="Gender"
           allLabel="All Genders"
           options={[
             { label: 'Female', value: 'female' },
@@ -172,7 +174,6 @@ const FilterBar = ({
         />
         {showPathway && (
           <FilterSelect
-            label="Pathway"
             allLabel="All Pathways"
             options={[
               { label: 'Employment', value: 'employment' },
@@ -182,9 +183,20 @@ const FilterBar = ({
             onChange={pathway => onChange({ pathway })}
           />
         )}
+        {hasFilters ? (
+          <Pressable ml="auto" onPress={onClear} accessibilityRole="button">
+            <Text fontSize="$sm" fontWeight="$medium" color="$textForeground">
+              Clear all
+            </Text>
+          </Pressable>
+        ) : null}
       </HStack>
-      {!!listError && <Text color="$error600">{listError}</Text>}
-    </VStack>
+      {!!listError && (
+        <Text color="$error600" mt="$2">
+          {listError}
+        </Text>
+      )}
+    </Box>
   );
 };
 

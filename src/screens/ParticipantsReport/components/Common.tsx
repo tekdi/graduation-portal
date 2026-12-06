@@ -85,15 +85,17 @@ export const LinkCard = ({
     <HStack justifyContent="space-between" alignItems="center">
       <HStack space="sm" alignItems="center" flex={1}>
         <Box {...styles.linkIcon}>
-          <LucideIcon name={icon} size={18} />
+          <LucideIcon name={icon} size={18} color="$primary500" />
         </Box>
-        <Text {...styles.sectionTitle} flex={1}>
+        <Text {...styles.sectionTitle} fontSize={14} fontWeight="$normal" flex={1}>
           {title}
         </Text>
       </HStack>
-      <LucideIcon name="ChevronRight" size={18} />
+      <LucideIcon name="ChevronRight" size={18} color="$textMutedForeground" />
     </HStack>
-    <Text {...styles.mutedText}>{description}</Text>
+    <Text {...styles.mutedText} fontSize={12}>
+      {description}
+    </Text>
     {!!badge && <Text {...styles.badge}>{badge}</Text>}
   </Pressable>
 );

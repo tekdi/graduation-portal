@@ -30,12 +30,19 @@ const PARTICIPANTS_REPORT_MENU_CHILD: SidebarMenuItem = {
   route: 'participants-report',
 };
 
-// Admin / Supervisor / Report Manager: Participants report only
+const COACH_DASHBOARD_MENU_CHILD: SidebarMenuItem = {
+  key: 'coach-dashboard',
+  label: 'admin.menu.coach',
+  icon: 'UserCheck',
+  route: 'coach-dashboard',
+};
+
+// Admin / Supervisor / Report Manager: Participants report and the Coach dashboard
 export const REPORTS_AND_DASHBOARDS_MENU_ITEM: SidebarMenuItem = {
   key: 'reports-and-dashboards',
   label: 'admin.menu.reportsAndDashboards',
   icon: 'LayoutDashboard',
-  children: [PARTICIPANTS_REPORT_MENU_CHILD],
+  children: [PARTICIPANTS_REPORT_MENU_CHILD, COACH_DASHBOARD_MENU_CHILD],
 };
 
 export const MAIN_MENU_ITEMS: SidebarMenuItem[] = [

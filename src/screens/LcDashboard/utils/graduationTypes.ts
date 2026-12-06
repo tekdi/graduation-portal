@@ -14,7 +14,7 @@ export interface IndicatorCountBreakdown {
 
 /** Coach-level aggregate: GET /lc-dashboard/graduation-overview?coachId=... */
 export interface GraduationOverviewData {
-  coach: { id: number; name: string };
+  coach?: { id: number; name: string } | null;
   totalParticipants: number;
   coachWorkload: number;
   exitDistribution: {
@@ -87,9 +87,12 @@ export interface GraduationReadinessResponse {
 }
 
 /** Static indicator metadata — mirrors the program's fixed 12-indicator / 4-pillar definition. */
-export const INDICATOR_CONFIG: Record<string, { name: string; pillar: PillarKey; icon: string }> = {
+export const INDICATOR_CONFIG: Record<
+  string,
+  { name: string; pillar: PillarKey; icon: string; pathway?: 'entrepreneurship' | 'employment' }
+> = {
   activeIga: { name: 'Active Income Generating Activity', pillar: 'livelihoods', icon: 'Briefcase' },
-  businessProfitability: { name: 'Business Profitability', pillar: 'livelihoods', icon: 'TrendingUp' },
+  businessProfitability: { name: 'Business Profitability', pillar: 'livelihoods', icon: 'TrendingUp', pathway: 'entrepreneurship' },
   participantIncome: { name: 'Participant Income', pillar: 'livelihoods', icon: 'DollarSign' },
   assetAccumulation: { name: 'Asset Accumulation', pillar: 'livelihoods', icon: 'Award' },
   savingsAmount: { name: 'Savings Amount', pillar: 'financialInclusion', icon: 'CreditCard' },

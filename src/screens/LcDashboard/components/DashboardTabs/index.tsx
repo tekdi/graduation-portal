@@ -2,7 +2,7 @@ import React from 'react';
 import { HStack, Pressable, Text } from '@ui';
 import { useLanguage } from '@contexts/LanguageContext';
 
-export type LcDashboardTabKey = 'overview' | 'outcomes' | 'graduationCriteria' | 'individualReadiness';
+export type LcDashboardTabKey = 'overview' | 'outcomes' | 'graduationCriteria';
 
 interface DashboardTab {
   key: LcDashboardTabKey;
@@ -13,15 +13,16 @@ export const LC_DASHBOARD_TABS: DashboardTab[] = [
   { key: 'overview', labelKey: 'lc.dashboard.tabs.overview' },
   { key: 'outcomes', labelKey: 'lc.dashboard.tabs.outcomes' },
   { key: 'graduationCriteria', labelKey: 'lc.dashboard.tabs.graduationCriteria' },
-  { key: 'individualReadiness', labelKey: 'lc.dashboard.tabs.individualReadiness' },
 ];
 
 interface DashboardTabsProps {
   activeTab: LcDashboardTabKey;
   onTabChange: (tab: LcDashboardTabKey) => void;
+  /** Outcomes is per participant, so the scoped Coach page leaves it out. */
+  hideOutcomes?: boolean;
 }
 
-const DashboardTabs: React.FC<DashboardTabsProps> = ({ activeTab, onTabChange }) => {
+const DashboardTabs: React.FC<DashboardTabsProps> = ({ activeTab, onTabChange, hideOutcomes = false }) => {
   const { t } = useLanguage();
 
   return (
@@ -33,7 +34,7 @@ const DashboardTabs: React.FC<DashboardTabsProps> = ({ activeTab, onTabChange })
       flexWrap="wrap"
       alignSelf="flex-start"
     >
-      {LC_DASHBOARD_TABS.map(tab => {
+      {LC_DASHBOARD_TABS.filter(tab => !(hideOutcomes && tab.key === 'outcomes')).map(tab => {
         const isActive = tab.key === activeTab;
         return (
           <Pressable
