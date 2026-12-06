@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, HStack, LucideIcon, Pressable, Select, Text } from '@ui';
+import { Box, HStack, LucideIcon, Pressable, Select, Text, VStack } from '@ui';
+import { filterStyles } from '../../../../components/Filter/Styles';
 import { useLanguage } from '@contexts/LanguageContext';
 import { useScopeOptions, type ScopeOption } from '../../utils/useScopeOptions';
 
@@ -40,14 +41,6 @@ interface DashboardFiltersProps {
 const DashboardFilters: React.FC<DashboardFiltersProps> = ({ filters, onChange, showScope = false }) => {
   const { t } = useLanguage();
   const { provinces, sites, coaches, lockedProvince } = useScopeOptions(filters.provinceId, filters.siteId, showScope);
-  const hasFilters =
-    filters.timeWindow !== 'all' ||
-    !!filters.gender ||
-    !!filters.pathway ||
-    !!filters.provinceId ||
-    !!filters.siteId ||
-    !!filters.coachId;
-
   const withAll = (allLabel: string, options: ScopeOption[]) => [{ label: allLabel, value: ALL }, ...options];
 
   const field = (
@@ -55,24 +48,38 @@ const DashboardFilters: React.FC<DashboardFiltersProps> = ({ filters, onChange, 
     options: { label: string; value: string }[],
     onSelect: (next: string) => void,
     placeholder: string,
+    keepAllLabel = false,
   ) => (
-    <Box minWidth={150} flexGrow={1} flexBasis={150} maxWidth={220}>
-      <Select options={options} value={value || ALL} onChange={onSelect} placeholder={placeholder} />
+    <Box minWidth={110} flexGrow={1} flexShrink={1} flexBasis={120} maxWidth={150}>
+      <Select options={options} value={value} onChange={onSelect} placeholder={keepAllLabel ? placeholder : placeholder.replace(/^All /, '')} {...filterStyles.input} />
     </Box>
   );
 
   return (
-    <HStack
-      bg="$white"
-      borderRadius="$xl"
-      borderWidth={1}
-      borderColor="$borderColor"
-      p="$3"
-      gap="$3"
-      flexWrap="wrap"
-      alignItems="center"
-    >
-      <LucideIcon name="Filter" size={16} color="$primary600" />
+    <VStack {...filterStyles.container} mt={0}>
+      <HStack {...filterStyles.titleContainer}>
+        <HStack alignItems="center">
+          <LucideIcon name="Filter" size={16} color="$mutedForeground" />
+          <Text {...filterStyles.titleText}>{t('common.filters')}</Text>
+        </HStack>
+        <Pressable
+          onPress={() => onChange(DEFAULT_LC_FILTERS)}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.clear')}
+        >
+          <Text {...filterStyles.clearLinkText} $web-cursor="pointer">
+            {t('common.clear')}
+          </Text>
+        </Pressable>
+      </HStack>
+      <HStack gap="$2" flexWrap="wrap" alignItems="center">
+      {field(
+        filters.timeWindow,
+        TIME_WINDOWS.map(value => ({ label: t(`lc.dashboard.filters.time.${value}`), value })),
+        next => onChange({ timeWindow: next }),
+        t('lc.dashboard.filters.time.all'),
+        true,
+      )}
       {showScope ? (
         <>
           {field(
@@ -97,12 +104,6 @@ const DashboardFilters: React.FC<DashboardFiltersProps> = ({ filters, onChange, 
         </>
       ) : null}
       {field(
-        filters.timeWindow,
-        TIME_WINDOWS.map(value => ({ label: t(`lc.dashboard.filters.time.${value}`), value })),
-        next => onChange({ timeWindow: next }),
-        t('lc.dashboard.filters.time.all'),
-      )}
-      {field(
         filters.gender,
         [
           { label: t('lc.dashboard.filters.allGenders'), value: ALL },
@@ -120,14 +121,8 @@ const DashboardFilters: React.FC<DashboardFiltersProps> = ({ filters, onChange, 
         next => onChange({ pathway: next === ALL ? '' : next }),
         t('lc.dashboard.filters.allPathways'),
       )}
-      {hasFilters ? (
-        <Pressable ml="auto" onPress={() => onChange(DEFAULT_LC_FILTERS)} accessibilityRole="button">
-          <Text fontSize="$sm" fontWeight="$semibold" color="$textForeground">
-            {t('lc.dashboard.filters.clearAll')}
-          </Text>
-        </Pressable>
-      ) : null}
-    </HStack>
+      </HStack>
+    </VStack>
   );
 };
 

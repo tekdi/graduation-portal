@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { Button, ButtonText, HStack, LucideIcon, Pressable, Text, VStack, useAlert } from '@ui';
 import TitleHeader from '@components/TitleHeader';
 import {
+  fetchIndividualOutcomeReport,
   fetchOutcomeReport,
   fetchOutputReport,
   fetchReportFilterOptions,
@@ -26,6 +27,7 @@ import GraduationCriteriaTab from '../LcDashboard/components/GraduationCriteriaT
 import { DEFAULT_LC_FILTERS } from '../LcDashboard/components/DashboardFilters';
 import { ParticipantDetail, ParticipantTable } from './components/ParticipantsView';
 import { LinkCard, ReportState } from './components/Common';
+import { IndividualBar, IndividualPicker } from './components/IndividualPicker';
 import { participantsReportStyles as styles } from './Styles';
 
 type Section = 'home' | 'output' | 'outcome' | 'graduation' | 'participants';
@@ -76,10 +78,10 @@ const TOPIC_ICONS: Record<string, string> = {
   financial: 'CreditCard',
   coaching: 'MessageSquare',
   dropouts: 'AlertTriangle',
-  income: 'DollarSign',
-  assets: 'Package',
-  savings: 'DollarSign',
-  records: 'FileText',
+  income: 'Coins',
+  assets: 'TrendingUp',
+  savings: 'Coins',
+  records: 'Briefcase',
   debt: 'CreditCard',
 };
 
@@ -94,6 +96,9 @@ const ParticipantsReport = () => {
   const { showAlert } = useAlert();
   const [section, setSection] = useState<Section>('home');
   const [topicId, setTopicId] = useState<string | null>(null);
+  const [outcomeKind, setOutcomeKind] = useState<'cumulative' | 'individual' | null>(null);
+  const [individualPathway, setIndividualPathway] = useState('');
+  const [individualId, setIndividualId] = useState('');
   const [participantId, setParticipantId] = useState<string | null>(null);
   const [filters, setFilters] = useState<ReportFilters>(EMPTY_FILTERS);
   const [searchInput, setSearchInput] = useState('');
@@ -131,12 +136,18 @@ const ParticipantsReport = () => {
   const output = useReport(keyFor(section === 'output', 'output'), () =>
     fetchOutputReport(activeFilters),
   );
-  const outcome = useReport(keyFor(section === 'outcome', 'outcome'), () =>
+  const outcome = useReport(keyFor(section === 'outcome' && outcomeKind === 'cumulative', 'outcome'), () =>
     fetchOutcomeReport(activeFilters),
   );
   const participants = useReport(
     keyFor(section === 'participants' && !participantId, `participants|${search}|${page}`),
     () => fetchReportParticipants(activeFilters, { search, page, limit: PAGE_SIZE }),
+  );
+  const individual = useReport(
+    section === 'outcome' && outcomeKind === 'individual' && individualId
+      ? `individual|${individualId}`
+      : null,
+    () => fetchIndividualOutcomeReport(individualId),
   );
   const participant = useReport(
     section === 'participants' && participantId ? `participant|${participantId}` : null,
@@ -147,15 +158,20 @@ const ParticipantsReport = () => {
     setFilters(current => ({ ...current, ...changes }));
     setPage(1);
     setParticipantId(null);
+    setIndividualId('');
   }, []);
 
   const open = (next: Section) => {
     setSection(next);
+    setOutcomeKind(null);
     setTopicId(null);
     setParticipantId(null);
+    setIndividualPathway('');
+    setIndividualId('');
   };
 
-  const topicReport = section === 'output' ? output : outcome;
+  const isIndividual = section === 'outcome' && outcomeKind === 'individual';
+  const topicReport = section === 'output' ? output : isIndividual ? individual : outcome;
   const topics = topicReport.data?.topics || [];
   const topic: ReportTopic | undefined = topics.find(item => item.id === topicId);
 
@@ -184,6 +200,14 @@ const ParticipantsReport = () => {
 
     if (section === 'output' || section === 'outcome') {
       if (!topicReport.data) return null;
+      if (isIndividual && individual.data) {
+        const who = individual.data.participant;
+        return {
+          title: `${SECTION_TITLES[section]} - ${who.name}${topic ? ` - ${topic.title}` : ''}`,
+          notes: [`ID: ${who.id}`, `Generated: ${new Date().toLocaleString()}`],
+          tables: topicTables(topic ? [topic] : topics),
+        };
+      }
       return document(
         topic ? `${SECTION_TITLES[section]} - ${topic.title}` : SECTION_TITLES[section],
         topicTables(topic ? [topic] : topics),
@@ -224,7 +248,7 @@ const ParticipantsReport = () => {
 
   const exportable =
     (section === 'output' && !!output.data) ||
-    (section === 'outcome' && !!outcome.data) ||
+    (section === 'outcome' && (isIndividual ? !!individual.data : !!outcome.data)) ||
     (section === 'participants' &&
       (participantId ? !!participant.data : !!participants.data?.total));
 
@@ -237,20 +261,78 @@ const ParticipantsReport = () => {
             label: SECTION_TITLES[section],
             onPress: () => {
               setTopicId(null);
+              setOutcomeKind(null);
               setParticipantId(null);
             },
           },
         ]),
+    ...(section === 'outcome' && outcomeKind
+      ? [
+          {
+            label: outcomeKind === 'individual' ? 'Individual' : 'Cumulative',
+            onPress: topic ? () => setTopicId(null) : undefined,
+          },
+        ]
+      : []),
     ...(topic ? [{ label: topic.title, onPress: undefined }] : []),
     ...(participantId && participant.data
       ? [{ label: participant.data.participant.name, onPress: undefined }]
       : []),
   ];
 
-  const renderTopics = () => (
+  const renderOutcomeTypes = () => (
+    <VStack space="md" width="100%">
+      <VStack my={24}>
+        <Text {...styles.pageTitle} fontSize={16} fontWeight="$normal">
+          Select Outcome Type
+        </Text>
+        <Text {...styles.mutedText}>Choose between Cumulative or Individual outcome indicators</Text>
+      </VStack>
+      <HStack {...styles.grid}>
+        <LinkCard
+          title="Cumulative Indicators"
+          description="Household and participant-level outcome measurements"
+          icon="BarChart"
+          badge="6 Topics"
+          onPress={() => setOutcomeKind('cumulative')}
+        />
+        <LinkCard
+          title="Individual Indicators"
+          description="Individual participant outcome measurements"
+          icon="Users"
+          badge="6 Topics"
+          onPress={() => setOutcomeKind('individual')}
+        />
+      </HStack>
+    </VStack>
+  );
+
+  const renderTopics = () =>
+    section === 'outcome' && !outcomeKind ? (
+      renderOutcomeTypes()
+    ) : isIndividual && !individualId ? (
+      <IndividualPicker
+        pathway={individualPathway}
+        scope={activeFilters}
+        onPathway={value => {
+          setIndividualPathway(value);
+          setIndividualId('');
+        }}
+        onParticipant={setIndividualId}
+      />
+    ) : (
     <ReportState loading={topicReport.loading} error={topicReport.error} onRetry={topicReport.retry}>
       {topic ? (
-        <TopicView key={`${section}-${topic.id}`} topic={topic} />
+        <VStack space="md" width="100%">
+          {isIndividual && individual.data && (
+            <IndividualBar
+              participant={individual.data.participant}
+              scope={activeFilters}
+              onChange={setIndividualId}
+            />
+          )}
+          <TopicView key={`${section}-${topic.id}-${individualId}`} topic={topic} />
+        </VStack>
       ) : (
         <VStack space="md" width="100%">
           <VStack my={24}>
@@ -259,29 +341,28 @@ const ParticipantsReport = () => {
             </Text>
             <Text {...styles.mutedText}>Choose a topic to view detailed indicators and analytics</Text>
           </VStack>
+          {isIndividual && individual.data && (
+            <IndividualBar
+              participant={individual.data.participant}
+              scope={activeFilters}
+              onChange={setIndividualId}
+            />
+          )}
           <HStack {...styles.grid}>
             {topics.map(item => (
               <LinkCard
                 key={item.id}
                 title={item.title}
                 description={item.description}
-                icon={TOPIC_ICONS[item.id] || 'BarChart'}
+                icon={(section === 'outcome' && item.id === 'empowerment' ? 'Target' : TOPIC_ICONS[item.id]) || 'BarChart'}
                 onPress={() => setTopicId(item.id)}
               />
             ))}
-            {section === 'outcome' && (
-              <LinkCard
-                title="Individual Indicators"
-                description="Outcome measurements for one participant"
-                icon="User"
-                onPress={() => open('participants')}
-              />
-            )}
           </HStack>
         </VStack>
       )}
     </ReportState>
-  );
+    );
 
   const renderSection = () => {
     if (section === 'home') {

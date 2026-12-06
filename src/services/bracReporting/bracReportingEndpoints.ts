@@ -28,6 +28,8 @@ export const BRAC_REPORTING_ENDPOINTS = {
   REPORT_OUTPUT: 'supervisor-dashboard/output-overview',
   /** GET — cumulative outcome indicator topics. */
   REPORT_OUTCOME: 'supervisor-dashboard/outcome-cumulative',
+  /** GET — outcome topics of one participant (?participantId=). */
+  REPORT_OUTCOME_INDIVIDUAL: 'supervisor-dashboard/outcome-individual',
   /** GET — graduation criteria dashboard. */
   REPORT_GRADUATION: 'supervisor-dashboard/graduation-overview',
   /** GET — participant table (?search=&page=&limit=&all=); append /:id for one participant. */
