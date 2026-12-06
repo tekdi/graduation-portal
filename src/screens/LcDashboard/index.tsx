@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { VStack, HStack, Text, Box, Container, ScrollView } from '@ui';
-
-import { styles } from './Styles';
+import { VStack, HStack, Text, Box } from '@ui';
+import TitleHeader from '@components/TitleHeader';
 import { useLanguage } from '@contexts/LanguageContext';
 import { useAuth } from '@contexts/AuthContext';
 import logger from '@utils/logger';
@@ -9,12 +8,20 @@ import OverviewCards from './components/OverviewCards';
 import TasksOverviewCard from './components/TasksOverviewCard';
 import EnrollmentStatusCard from './components/EnrollmentStatusCard';
 import PerformanceActivityReport from './components/PerformanceActivityReport';
-import DashboardFilters, { DEFAULT_LC_FILTERS, type LcDashboardFilters } from './components/DashboardFilters';
+import DashboardFilters, {
+  DEFAULT_LC_FILTERS,
+  type LcDashboardFilters,
+} from './components/DashboardFilters';
 import FilterSummary from './components/DashboardFilters/FilterSummary';
-import DashboardTabs, { type LcDashboardTabKey } from './components/DashboardTabs';
+import DashboardTabs, {
+  type LcDashboardTabKey,
+} from './components/DashboardTabs';
 import OutcomesTab from './components/OutcomesTab';
 import GraduationCriteriaTab from './components/GraduationCriteriaTab';
-import { extractLcDashboardMetrics, type LcDashboardOverviewResponse } from './utils/reportingMetrics';
+import {
+  extractLcDashboardMetrics,
+  type LcDashboardOverviewResponse,
+} from './utils/reportingMetrics';
 import { fetchLcDashboardOverview } from '../../services/bracReporting/bracReportingService';
 
 interface LcDashboardScreenProps {
@@ -25,10 +32,13 @@ interface LcDashboardScreenProps {
 const LcDashboardScreen = ({ scoped = false }: LcDashboardScreenProps) => {
   const { t } = useLanguage();
   const { user } = useAuth();
-  const [response, setResponse] = useState<LcDashboardOverviewResponse | null>(null);
+  const [response, setResponse] = useState<LcDashboardOverviewResponse | null>(
+    null,
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [filters, setFilters] = useState<LcDashboardFilters>(DEFAULT_LC_FILTERS);
+  const [filters, setFilters] =
+    useState<LcDashboardFilters>(DEFAULT_LC_FILTERS);
   const [activeTab, setActiveTab] = useState<LcDashboardTabKey>('overview');
 
   // A coach asks for their own data; the scoped Coach page leaves it to the caller's role and filters.
@@ -59,60 +69,71 @@ const LcDashboardScreen = ({ scoped = false }: LcDashboardScreenProps) => {
   const metrics = extractLcDashboardMetrics(response?.data);
 
   return (
-      <Container>
-        <ScrollView {...styles.scrollView}>
-        <VStack {...styles.mainVStack}>
-          <VStack>
-            <Text {...styles.titleText}>{scoped ? t('lc.dashboard.coachDashboardTitle') : t('lc.dashboard.title')}</Text>
-            <Text {...styles.welcomeText}>{scoped ? t('lc.dashboard.coachDashboardSubtitle') : t('lc.dashboard.subtitle')}</Text>
-          </VStack>
+    <VStack space="md" width="100%">
+      <TitleHeader
+        title={
+          scoped ? 'lc.dashboard.coachDashboardTitle' : 'lc.dashboard.title'
+        }
+        description={
+          scoped
+            ? 'lc.dashboard.coachDashboardSubtitle'
+            : 'lc.dashboard.subtitle'
+        }
+      />
 
-          <DashboardFilters
+      <DashboardFilters
+        filters={filters}
+        onChange={changes => setFilters(prev => ({ ...prev, ...changes }))}
+        showScope={scoped}
+      />
+
+      <DashboardTabs
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        hideOutcomes={scoped}
+      />
+
+      {activeTab === 'overview' && (
+        <VStack space="lg">
+          <FilterSummary
+            subject={t('lc.dashboard.tabs.overview')}
             filters={filters}
-            onChange={changes => setFilters(prev => ({ ...prev, ...changes }))}
-            showScope={scoped}
+            usesTimeWindow
           />
+          {loading && !response ? (
+            <Text fontSize="$sm" color="$textMutedForeground">
+              {t('common.loading')}
+            </Text>
+          ) : null}
 
-          <DashboardTabs activeTab={activeTab} onTabChange={setActiveTab} hideOutcomes={scoped} />
+          {error ? (
+            <Box bg="$error50" borderRadius="$md" p="$3">
+              <Text fontSize="$sm" color="$error700">
+                {error}
+              </Text>
+            </Box>
+          ) : null}
 
-          {activeTab === 'overview' && (
-            <VStack space="lg">
-              <FilterSummary subject={t('lc.dashboard.tabs.overview')} filters={filters} usesTimeWindow />
-              {loading && !response ? (
-                <Text fontSize="$sm" color="$textMutedForeground">
-                  {t('common.loading')}
-                </Text>
-              ) : null}
+          <OverviewCards metrics={metrics} />
 
-              {error ? (
-                <Box bg="$error50" borderRadius="$md" p="$3">
-                  <Text fontSize="$sm" color="$error700">
-                    {error}
-                  </Text>
-                </Box>
-              ) : null}
+          <HStack flexWrap="wrap" gap="$4">
+            <TasksOverviewCard
+              totalTasks={response?.data?.idpTasks?.totalTasks}
+              completedTasks={response?.data?.idpTasks?.completedTasks}
+            />
+            <EnrollmentStatusCard data={response?.data} />
+          </HStack>
 
-              <OverviewCards metrics={metrics} />
-
-              <HStack flexWrap="wrap" gap="$4">
-                <TasksOverviewCard
-                  totalTasks={response?.data?.idpTasks?.totalTasks}
-                  completedTasks={response?.data?.idpTasks?.completedTasks}
-                />
-                <EnrollmentStatusCard data={response?.data} />
-              </HStack>
-
-              <PerformanceActivityReport data={response?.data} />
-            </VStack>
-          )}
-
-          {activeTab === 'outcomes' && <OutcomesTab filters={filters} />}
-
-          {activeTab === 'graduationCriteria' && <GraduationCriteriaTab filters={filters} scoped={scoped} />}
+          <PerformanceActivityReport data={response?.data} />
         </VStack>
-        </ScrollView>
+      )}
 
-       </Container>
+      {activeTab === 'outcomes' && <OutcomesTab filters={filters} />}
+
+      {activeTab === 'graduationCriteria' && (
+        <GraduationCriteriaTab filters={filters} scoped={scoped} />
+      )}
+    </VStack>
   );
 };
 

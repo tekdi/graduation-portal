@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Box, HStack, LucideIcon, Pressable, Select, Text } from '@ui';
+import { Box, HStack, LucideIcon, Pressable, Select, Text, VStack } from '@ui';
 import DatePicker from '@components/ui/Inputs/DatePicker';
 import { getProvincesList, getSitesByProvince } from '../../../services/usersService';
 import type { FilterOptions, ReportFilters } from '../types';
+import { filterStyles } from '../../../components/Filter/Styles';
 import { participantsReportStyles as styles } from '../Styles';
 
 const ALL = 'all';
@@ -26,7 +27,7 @@ const loadSites = async (provinceId: string) => {
 };
 
 const Field = ({ children }: { children: React.ReactNode }) => (
-  <Box minWidth={150} flexGrow={1} flexBasis={150} maxWidth={220}>
+  <Box minWidth={110} flexGrow={1} flexShrink={1} flexBasis={120} maxWidth={150}>
     {children}
   </Box>
 );
@@ -47,10 +48,11 @@ const FilterSelect = ({
   <Field>
     <Select
       options={[{ label: allLabel, value: ALL }, ...options]}
-      value={value || ALL}
+      value={value}
       onChange={(next: string) => onChange(next === ALL ? '' : next)}
-      placeholder={allLabel}
+      placeholder={allLabel.replace(/^All /, '')}
       disabled={disabled}
+      {...filterStyles.input}
     />
   </Field>
 );
@@ -101,33 +103,27 @@ const FilterBar = ({
     ? [{ label: options.province.name, value: options.province.id }]
     : [];
 
-  const hasFilters =
-    !!filters.dateFrom ||
-    !!filters.dateTo ||
-    (!locked && !!filters.provinceId) ||
-    !!filters.siteId ||
-    !!filters.coachId ||
-    !!filters.gender ||
-    !!filters.pathway;
-
   return (
     <Box>
-      <HStack
-        bg="$white"
-        borderRadius="$xl"
-        borderWidth={1}
-        borderColor="$borderColor"
-        p="$3"
-        gap="$3"
-        flexWrap="wrap"
-        alignItems="center"
-      >
-        <LucideIcon name="Filter" size={16} color="$primary600" />
+      <VStack {...filterStyles.container} mt={0}>
+        <HStack {...filterStyles.titleContainer}>
+          <HStack alignItems="center">
+            <LucideIcon name="Filter" size={16} color="$mutedForeground" />
+            <Text {...filterStyles.titleText}>Filters</Text>
+          </HStack>
+          <Pressable onPress={onClear} accessibilityRole="button" accessibilityLabel="Clear filters">
+            <Text {...filterStyles.clearLinkText} $web-cursor="pointer">
+              Clear
+            </Text>
+          </Pressable>
+        </HStack>
+        <HStack gap="$2" flexWrap="wrap" alignItems="center">
         <Field>
           <DatePicker
             value={filters.dateFrom}
             onChange={dateFrom => onChange({ dateFrom })}
             placeholder="Enrolled from"
+            {...filterStyles.input}
             valueFormat="YYYY-MM-DD"
             maximumDate={filters.dateTo ? new Date(`${filters.dateTo}T00:00:00`) : undefined}
           />
@@ -137,6 +133,7 @@ const FilterBar = ({
             value={filters.dateTo}
             onChange={dateTo => onChange({ dateTo })}
             placeholder="Enrolled to"
+            {...filterStyles.input}
             valueFormat="YYYY-MM-DD"
             minimumDate={filters.dateFrom ? new Date(`${filters.dateFrom}T00:00:00`) : undefined}
           />
@@ -183,14 +180,8 @@ const FilterBar = ({
             onChange={pathway => onChange({ pathway })}
           />
         )}
-        {hasFilters ? (
-          <Pressable ml="auto" onPress={onClear} accessibilityRole="button">
-            <Text fontSize="$sm" fontWeight="$medium" color="$textForeground">
-              Clear all
-            </Text>
-          </Pressable>
-        ) : null}
-      </HStack>
+        </HStack>
+      </VStack>
       {!!listError && (
         <Text color="$error600" mt="$2">
           {listError}

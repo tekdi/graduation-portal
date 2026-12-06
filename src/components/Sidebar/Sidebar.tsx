@@ -78,6 +78,17 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     setActiveRoute(currentRouteName);
   }, [route.name]);
 
+  // Keep the parent menu open while one of its sub-pages is the current page.
+  useEffect(() => {
+    const parents = [...visibleMainMenuItems, ...visibleUserStoryItems]
+      .filter(item => item.children?.some(child => child.route === route.name))
+      .map(item => item.key);
+    if (parents.length === 0) return;
+    setExpandedItems(current =>
+      parents.every(key => current.has(key)) ? current : new Set([...current, ...parents]),
+    );
+  }, [route.name, visibleMainMenuItems, visibleUserStoryItems]);
+
   // Also listen to navigation state changes to catch programmatic navigation
   useEffect(() => {
     const unsubscribe = navigation.addListener('state', () => {
