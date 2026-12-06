@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Box, HStack, Text, VStack } from '@ui';
+import { Switch } from 'react-native';
+import { Box, HStack, LucideIcon, Text, VStack } from '@ui';
 import { TabButton } from '@components/Tabs';
 import StatCard from '@components/StatCard';
 import SimplePieChart from '@components/charts/SimplePieChart';
 import SimpleMultiLineChart from '@components/charts/SimpleMultiLineChart';
-import type { ReportCard, ReportChart, ReportTopic, Tone } from '../types';
+import type { ReportCard, ReportChart, ReportSection, ReportTopic, Tone } from '../types';
 import { NO_VALUE, formatValue } from '../utils/format';
 import { participantsReportStyles as styles } from '../Styles';
 import { ProgressRow, SectionCard } from './Common';
@@ -142,11 +143,65 @@ const Pie = ({ chart }: { chart: ReportChart }) => {
   if (!slices.some(slice => slice.value > 0)) {
     return <Text {...styles.emptyText}>No data for the current filters.</Text>;
   }
-  return <SimplePieChart data={slices} title={chart.title} showLabels showLegend />;
+  return <SimplePieChart data={slices} title={chart.title} variant={chart.variant} showLabels={chart.variant !== 'donut'} showLegend />;
 };
 
 const renderChart = (chart: ReportChart) =>
   chart.type === 'trend' ? <Trend chart={chart} /> : chart.type === 'pie' ? <Pie chart={chart} /> : <Breakdown chart={chart} />;
+
+const PeriodCards = ({ items }: { items: NonNullable<ReportSection['periodCards']> }) => (
+  <HStack {...styles.grid}>
+    {items.map(item => (
+      <VStack
+        key={item.label}
+        flexGrow={1}
+        flexBasis="28%"
+        minWidth={200}
+        alignItems="center"
+        bg="$backgroundLight50"
+        borderWidth={1}
+        borderColor="$borderColor"
+        borderRadius="$lg"
+        py="$3"
+        space="xs"
+      >
+        <Text {...styles.mutedText}>{item.label}</Text>
+        <Text fontSize="$2xl" color={(item.color || (item.highlight ? '#16A34A' : '$textForeground')) as any}>
+          {item.value === null ? NO_VALUE : formatValue(item.value, item.unit)}
+        </Text>
+        {!!item.badge && (
+          <Box bg={(item.badgeColor || BADGE_BG) as any} borderRadius="$md" px="$2" py={2}>
+            <Text fontSize={11} color="#FFFFFF">
+              {item.badge}
+            </Text>
+          </Box>
+        )}
+      </VStack>
+    ))}
+  </HStack>
+);
+
+/** A graph section with a "Trend Over Time" switch: on shows the line chart, off the alternative view. */
+const TrendSection = ({ section }: { section: ReportSection }) => {
+  const [trendOn, setTrendOn] = useState(true);
+  return (
+    <SectionCard
+      title={section.title}
+      subtitle={section.subtitle}
+      right={
+        <HStack space="xs" alignItems="center">
+          <LucideIcon name="TrendingUp" size={14} color="$textMutedForeground" />
+          <Text {...styles.mutedText}>Trend Over Time</Text>
+          <Switch value={trendOn} onValueChange={setTrendOn} />
+        </HStack>
+      }
+    >
+      {trendOn && section.trend ? renderChart(section.trend) : null}
+      {!trendOn && !!section.periodCards?.length && <PeriodCards items={section.periodCards} />}
+      {!trendOn && (section.charts ?? []).map(chart => <React.Fragment key={chart.id}>{renderChart(chart)}</React.Fragment>)}
+    </SectionCard>
+  );
+};
 
 const TopicView = ({ topic }: { topic: ReportTopic }) => {
   const [tab, setTab] = useState<'snapshot' | 'graphs'>('snapshot');
@@ -235,6 +290,7 @@ const TopicView = ({ topic }: { topic: ReportTopic }) => {
                   </Text>
                 </Box>
               )}
+            {section.trend ? <TrendSection section={section} /> : (
             <SectionCard title={section.title} subtitle={section.subtitle}>
               {!!section.cards?.length && <CardGrid cards={section.cards} />}
               {(section.charts ?? (section.chart ? [section.chart] : [])).map((chart, _, all) => (
@@ -266,6 +322,7 @@ const TopicView = ({ topic }: { topic: ReportTopic }) => {
                 </HStack>
               )}
             </SectionCard>
+            )}
             </React.Fragment>
           ))}
         </VStack>

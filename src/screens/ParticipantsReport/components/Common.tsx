@@ -7,17 +7,22 @@ export const SectionCard = ({
   subtitle,
   children,
   half,
+  right,
 }: {
   title: string;
   subtitle?: string;
+  right?: React.ReactNode;
   children: React.ReactNode;
   half?: boolean;
 }) => (
   <VStack {...styles.sectionCard} {...(half ? styles.halfWidth : {})}>
-    <VStack>
-      <Text {...styles.sectionTitle}>{title}</Text>
-      {!!subtitle && <Text {...styles.mutedText}>{subtitle}</Text>}
-    </VStack>
+    <HStack justifyContent="space-between" alignItems="flex-start" gap="$3">
+      <VStack flex={1}>
+        <Text {...styles.sectionTitle}>{title}</Text>
+        {!!subtitle && <Text {...styles.mutedText}>{subtitle}</Text>}
+      </VStack>
+      {right}
+    </HStack>
     {children}
   </VStack>
 );
@@ -93,7 +98,7 @@ export const LinkCard = ({
       </HStack>
       <LucideIcon name="ChevronRight" size={18} color="$textMutedForeground" />
     </HStack>
-    <Text {...styles.mutedText} fontSize={12}>
+    <Text {...styles.mutedText} fontSize={12} numberOfLines={2}>
       {description}
     </Text>
     {!!badge && <Text {...styles.badge}>{badge}</Text>}

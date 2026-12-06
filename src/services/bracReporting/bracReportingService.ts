@@ -17,6 +17,7 @@ import type {
   FilterOptions,
   GraduationReport,
   ParticipantDetailReport,
+  IndividualOutcomeReport,
   ParticipantPage,
   ReportFilters,
   TopicReport,
@@ -239,6 +240,11 @@ export const fetchOutputReport = (filters: ReportFilters) =>
 
 export const fetchOutcomeReport = (filters: ReportFilters) =>
   getReport<TopicReport>(BRAC_REPORTING_ENDPOINTS.REPORT_OUTCOME, toReportParams(filters));
+
+export const fetchIndividualOutcomeReport = (participantId: string) =>
+  getReport<IndividualOutcomeReport>(BRAC_REPORTING_ENDPOINTS.REPORT_OUTCOME_INDIVIDUAL, {
+    participantId,
+  });
 
 export const fetchGraduationReport = (filters: ReportFilters) =>
   getReport<GraduationReport>(

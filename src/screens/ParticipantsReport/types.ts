@@ -63,6 +63,8 @@ export interface ReportChart {
   categories: string[];
   yLabel?: string;
   subtitle?: string;
+  /** 'donut' draws a pie chart with a hole. */
+  variant?: 'donut';
   /** Slice colours of a pie chart, in category order. */
   colors?: string[];
   series: { id: string; label: string; data: (number | null)[]; tooltips?: string[]; color?: string; dashed?: boolean }[];
@@ -103,6 +105,10 @@ export interface ReportSection {
   /** Figures shown in a strip under the chart, tinted with `tint`. */
   summary?: { label: string; value: string; color?: string }[];
   tint?: string;
+  /** Line chart shown while the section's "Trend Over Time" switch is on (the default); `charts`/`periodCards` show when it is off. */
+  trend?: ReportChart;
+  /** Baseline / Month 6 / Current boxes shown when the trend switch is off. */
+  periodCards?: { label: string; value: number | null; unit: ValueUnit; badge?: string | null; highlight?: boolean; color?: string; badgeColor?: string }[];
   /** Banner shown above this section, e.g. the start of a pathway. */
   groupLabel?: string;
   groupColor?: string;
@@ -112,6 +118,11 @@ export interface ReportSection {
 export interface TopicReport {
   topics: ReportTopic[];
   participantCount: number;
+}
+
+export interface IndividualOutcomeReport {
+  topics: ReportTopic[];
+  participant: Omit<ParticipantRow, 'achievedCount' | 'readinessBand'>;
 }
 
 export interface CountShare {
