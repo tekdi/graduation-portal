@@ -87,11 +87,11 @@ const LcDashboardScreen = ({ scoped = false }: LcDashboardScreenProps) => {
         showScope={scoped}
       />
 
-      <DashboardTabs
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        hideOutcomes={scoped}
-      />
+      {/* The scoped Coach page is Overview only: Outcomes is per participant and
+          Graduation Criteria lives in the Participants Report. */}
+      {!scoped && (
+        <DashboardTabs activeTab={activeTab} onTabChange={setActiveTab} />
+      )}
 
       {activeTab === 'overview' && (
         <VStack space="lg">

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Box, VStack, Text, Pressable, LucideIcon } from '@ui';
+// RAW RESPONSE (dev only): add Pressable to this import when re-enabling.
+import { Box, VStack, Text, LucideIcon } from '@ui';
 import { useLanguage } from '@contexts/LanguageContext';
 import logger from '@utils/logger';
 import FilterSummary from '../DashboardFilters/FilterSummary';
@@ -17,7 +18,8 @@ const OutcomesTab: React.FC<{ filters: LcDashboardFilters }> = ({ filters }) => 
   const [response, setResponse] = useState<ParticipantOutcomesResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showRaw, setShowRaw] = useState(false);
+  // RAW RESPONSE (dev only)
+  // const [showRaw, setShowRaw] = useState(false);
 
   const loadOutcomes = useCallback(
     async (participantId: string) => {
@@ -39,7 +41,7 @@ const OutcomesTab: React.FC<{ filters: LcDashboardFilters }> = ({ filters }) => 
 
   useEffect(() => {
     if (participant) {
-      setShowRaw(false);
+      // setShowRaw(false); // RAW RESPONSE (dev only)
       loadOutcomes(participant.userId);
     }
   }, [participant, loadOutcomes]);
@@ -106,6 +108,7 @@ const OutcomesTab: React.FC<{ filters: LcDashboardFilters }> = ({ filters }) => 
 
           <IncomeSourcesBreakdown sources={data.incomeSourcesBreakdown} />
 
+          {/* RAW RESPONSE (dev only)
           <Pressable onPress={() => setShowRaw(prev => !prev)}>
             <Text fontSize="$xs" color="$primary600">
               {showRaw ? t('lc.dashboard.outcomes.hideRawData') : t('lc.dashboard.outcomes.showRawData')}
@@ -119,6 +122,7 @@ const OutcomesTab: React.FC<{ filters: LcDashboardFilters }> = ({ filters }) => 
               </Text>
             </Box>
           ) : null}
+          */}
         </>
       ) : null}
     </VStack>
