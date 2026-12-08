@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, HStack, VStack, Text, LucideIcon } from '@ui';
 import { useLanguage } from '@contexts/LanguageContext';
-import { pickBreakdownValue, type LcDashboardOverviewData } from '../../utils/reportingMetrics';
+import type { LcDashboardOverviewData } from '../../utils/reportingMetrics';
 
 interface PerformanceActivityReportProps {
   data?: LcDashboardOverviewData;
@@ -57,13 +57,6 @@ const ReportStatBox: React.FC<{ box: ReportBox }> = ({ box }) => {
 const PerformanceActivityReport: React.FC<PerformanceActivityReportProps> = ({ data }) => {
   const { t } = useLanguage();
 
-  const onboarded = data?.onboardedInWindowCount;
-  const idpsDeveloped = pickBreakdownValue(data?.lifecycleStatusBreakdown, [
-    'in_progress',
-    'inProgress',
-    'inprogress',
-  ]);
-
   const boxes: ReportBox[] = [
     {
       key: 'onboarded',
@@ -71,7 +64,7 @@ const PerformanceActivityReport: React.FC<PerformanceActivityReportProps> = ({ d
       iconColor: '#059669',
       labelKey: 'lc.dashboard.participantsOnboarded',
       subtitleKey: 'lc.dashboard.participantsOnboardedSubtitle',
-      value: onboarded,
+      value: data?.onboardedInWindowCount,
     },
     {
       key: 'idps',
@@ -79,7 +72,7 @@ const PerformanceActivityReport: React.FC<PerformanceActivityReportProps> = ({ d
       iconColor: '#2563EB',
       labelKey: 'lc.dashboard.idpsDeveloped',
       subtitleKey: 'lc.dashboard.idpsDevelopedSubtitle',
-      value: idpsDeveloped,
+      value: data?.idpDevelopedInWindowCount,
     },
     {
       key: 'individualCheckins',

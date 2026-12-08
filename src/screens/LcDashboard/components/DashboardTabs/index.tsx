@@ -18,11 +18,9 @@ export const LC_DASHBOARD_TABS: DashboardTab[] = [
 interface DashboardTabsProps {
   activeTab: LcDashboardTabKey;
   onTabChange: (tab: LcDashboardTabKey) => void;
-  /** Outcomes is per participant, so the scoped Coach page leaves it out. */
-  hideOutcomes?: boolean;
 }
 
-const DashboardTabs: React.FC<DashboardTabsProps> = ({ activeTab, onTabChange, hideOutcomes = false }) => {
+const DashboardTabs: React.FC<DashboardTabsProps> = ({ activeTab, onTabChange }) => {
   const { t } = useLanguage();
 
   return (
@@ -34,7 +32,7 @@ const DashboardTabs: React.FC<DashboardTabsProps> = ({ activeTab, onTabChange, h
       flexWrap="wrap"
       alignSelf="flex-start"
     >
-      {LC_DASHBOARD_TABS.filter(tab => !(hideOutcomes && tab.key === 'outcomes')).map(tab => {
+      {LC_DASHBOARD_TABS.map(tab => {
         const isActive = tab.key === activeTab;
         return (
           <Pressable
