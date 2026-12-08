@@ -332,24 +332,35 @@ const closeProfileModal = useCallback(() => {
           // tenant_admin: scope the Coach (org_admin) list to LCs assigned directly to them,
           // instead of the tenant-wide account/search flow.
           const supervisorUserId = String(currentUser?.id || (currentUser as any)?._id || '');
+          // The mapping API only searches by name, so fetch the supervisor's whole (small) LC list and
+          // apply the Province / Site filters and paging here, like the other roles.
           const entitiesResponse = supervisorUserId && programId
             ? await getMappedLCsForSupervisor({
               userId: supervisorUserId,
               programId,
               type: 'org_admin',
-              page: currentPage,
-              limit: (pageSize as number) || PAGE_SIZE_OPTIONS[1],
+              page: 1,
+              limit: 500,
               search: filters.search || '',
             })
             : { result: { data: [], count: 0 } };
 
-          const entities = entitiesResponse.result?.data || [];
-          usersData = entities.map((entity: any) => ({
-            ...entity.userDetails,
-            id: entity.userDetails?.id ?? entity.userId,
-            entityStatus: entity.status,
-          }));
-          apiTotalCount = entitiesResponse.result?.total ?? entitiesResponse.result?.count ?? usersData.length;
+          const provinceFilter = filters.province && filters.province !== 'all-provinces' ? String(filters.province) : '';
+          const siteFilter = filters.site && filters.site !== 'all-sites' ? String(filters.site) : '';
+          // An LC with no province / site on record is kept rather than hidden by the filter.
+          const matches = (selected: string, actual: any) =>
+            !selected || !actual?.value || String(actual.value) === selected;
+
+          const allLcs = (entitiesResponse.result?.data || [])
+            .map((entity: any) => ({
+              ...entity.userDetails,
+              id: entity.userDetails?.id ?? entity.userId,
+              entityStatus: entity.status,
+            }))
+            .filter((lc: any) => matches(provinceFilter, lc.province) && matches(siteFilter, lc.site));
+          const lcPageSize = (pageSize as number) || PAGE_SIZE_OPTIONS[1];
+          usersData = allLcs.slice((currentPage - 1) * lcPageSize, currentPage * lcPageSize);
+          apiTotalCount = allLcs.length;
         } else {
           // Determine type parameter based on role filter
           // When "All Roles" is selected, use all role titles from API

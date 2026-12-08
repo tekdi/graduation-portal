@@ -12,6 +12,8 @@ export interface LcDashboardOverviewData {
   };
   totalParticipants: number;
   lifecycleStatusBreakdown: Record<string, number>;
+  /** Participants whose onboarding was completed (onboarded_at) within the selected time window. */
+  onboardedInWindowCount?: number;
   genderBreakdown: Record<string, number>;
   pathwayBreakdown: Record<string, number>;
   graduation: {
