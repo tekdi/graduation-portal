@@ -1,0 +1,142 @@
+name: (BRAC-PROD) Build & Deploy Frontend to S3
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Git tag to deploy (for example: v1.2.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write # Required for GitHub OIDC; no static AWS keys.
+
+concurrency:
+  group: s3-deploy-brac-production
+  cancel-in-progress: false # Do not cancel an in-progress S3 sync/invalidation.
+
+jobs:
+  build-and-deploy:
+    name: Build and deploy selected tag to production
+    runs-on: ubuntu-latest
+
+    # Uses secrets and variables configured under
+    # Repository Settings -> Environments -> production.
+    environment: production
+
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      S3_BUCKET: ${{ vars.S3_BUCKET_BRAC }}
+      CLOUDFRONT_DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID_BRAC }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN_BRAC }}
+      DEPLOY_TAG: ${{ inputs.tag }}
+
+    steps:
+      - name: Validate requested tag input
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$DEPLOY_TAG" =~ ^[A-Za-z0-9._/-]+$ ]] || [[ "$DEPLOY_TAG" == -* ]]; then
+            echo "Invalid tag format: $DEPLOY_TAG"
+            exit 1
+          fi
+
+      # Checkout the exact tag entered by the person starting this workflow.
+      - name: Checkout selected Git tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+
+      - name: Verify checked-out tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --force --tags
+          if ! git rev-parse --verify --quiet "refs/tags/${DEPLOY_TAG}" >/dev/null; then
+            echo "Git tag '${DEPLOY_TAG}' does not exist in this repository."
+            exit 1
+          fi
+          CHECKED_OUT_COMMIT="$(git rev-parse HEAD)"
+          TAG_COMMIT="$(git rev-list -n 1 "refs/tags/${DEPLOY_TAG}")"
+          if [[ "$CHECKED_OUT_COMMIT" != "$TAG_COMMIT" ]]; then
+            echo "Checked-out commit does not match requested tag '${DEPLOY_TAG}'."
+            exit 1
+          fi
+          echo "Deploying tag: ${DEPLOY_TAG}"
+          echo "Commit: ${CHECKED_OUT_COMMIT}"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Create production .env
+        env:
+          PRODUCTION_ENV_FILE: ${{ secrets.PROD_ENV_BRAC }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$PRODUCTION_ENV_FILE" || {
+            echo "PROD_ENV_BRAC is not configured in the production environment."
+            exit 1
+          }
+          printf '%s' "$PRODUCTION_ENV_FILE" > .env
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Build
+        run: npm run build:web
+
+      - name: Validate deployment configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$AWS_REGION" || { echo "AWS_REGION is not configured."; exit 1; }
+          test -n "$S3_BUCKET" || { echo "S3_BUCKET_BRAC is not configured."; exit 1; }
+          test -n "$CLOUDFRONT_DISTRIBUTION_ID" || {
+            echo "CLOUDFRONT_DISTRIBUTION_ID_BRAC is not configured."
+            exit 1
+          }
+          test -n "$AWS_ROLE_ARN" || { echo "AWS_ROLE_ARN_BRAC is not configured."; exit 1; }
+          test -d ./dist || { echo "Build output directory ./dist was not found."; exit 1; }
+          test -f ./dist/index.html || { echo "./dist/index.html was not found."; exit 1; }
+
+      # GitHub OIDC exchanges the workflow identity for temporary AWS credentials.
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: gha-brac-production-${{ github.run_id }}
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
+
+      - name: Sync assets to production S3
+        shell: bash
+        run: |
+          set -euo pipefail
+          aws s3 sync ./dist "s3://${S3_BUCKET}" \
+            --delete \
+            --cache-control "public,max-age=31536000,immutable" \
+            --exclude "index.html"
+
+      # Keep index.html out of the long-lived immutable cache policy.
+      - name: Upload index.html with no-cache headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          aws s3 cp ./dist/index.html "s3://${S3_BUCKET}/index.html" \
+            --cache-control "no-cache,no-store,must-revalidate"
+
+      - name: Invalidate CloudFront cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          aws cloudfront create-invalidation \
+            --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" \
+            --paths "/*"
