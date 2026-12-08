@@ -209,13 +209,6 @@ export const useUserManagementFilters = (filters: Record<string, any>, lockProvi
       })),
     ];
 
-    // Linkage Champions (org_admin) are managed irrespective of
-    // province/site (the LC fetch path already ignores both), so hide
-    // those filters entirely when that role is selected to avoid a
-    // confusing no-op control. They remain shown as-is for Participants
-    // (and any other role).
-    const isLcRoleSelected = filters.role === 'org_admin';
-
     return [
       {
         nameKey: 'common.search',
@@ -240,24 +233,20 @@ export const useUserManagementFilters = (filters: Record<string, any>, lockProvi
           { labelKey: 'admin.filters.deactivated', value: 'Deactivated' },
         ],
       },
-      ...(isLcRoleSelected
-        ? []
-        : [
-            {
-              nameKey: 'admin.filters.province',
-              attr: 'province',
-              type: 'select' as const,
-              data: provinceFilterOptions,
-              disabled: lockProvince, // Locked to the tenant_admin's own province, when set
-            },
-            {
-              nameKey: 'admin.filters.site',
-              attr: 'site',
-              type: 'select' as const,
-              data: siteFilterOptions,
-              disabled: shouldDisableSiteFilter, // Disable until province is selected
-            },
-          ]),
+      {
+        nameKey: 'admin.filters.province',
+        attr: 'province',
+        type: 'select' as const,
+        data: provinceFilterOptions,
+        disabled: lockProvince, // Locked to the tenant_admin's own province, when set
+      },
+      {
+        nameKey: 'admin.filters.site',
+        attr: 'site',
+        type: 'select' as const,
+        data: siteFilterOptions,
+        disabled: shouldDisableSiteFilter, // Disable until province is selected
+      },
     ];
   }, [roles, provinces, sites, filters.province, filters.role, lockProvince, isTenantAdmin]);
 

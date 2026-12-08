@@ -2355,13 +2355,16 @@
       "endlineSurveys": "Endline Surveys",
       "enrollment": {
         "completed": "Completed",
+        "droppedOff": "Dropped Off",
+        "graduated": "Graduated",
+        "notGraduated": "Not Graduated",
         "inProgress": "In Progress",
         "notOnboarded": "Not Onboarded",
         "onboarded": "Onboarded"
       },
       "enrollmentStatus": "Enrollment Status",
       "fastClimbers": "Fast Climbers",
-      "fastClimbersSubtitle": "Active (Progress ≥ 50%)",
+      "fastClimbersSubtitle": "Marked fast climber at latest visit",
       "fetchError": "Failed to load reporting data. Please try again.",
       "graduated": "Graduated",
       "graduation": {
@@ -2468,7 +2471,7 @@
         "viewingDataFor": "Viewing outcome indicators for:"
       },
       "participantsOnboarded": "Participants Onboarded",
-      "participantsOnboardedSubtitle": "Currently onboarded",
+      "participantsOnboardedSubtitle": "Onboarded in selected period",
       "performanceActivityReport": "Performance & Activity Report",
       "performanceActivityReportSubtitle": "Key field metrics achieved by the coach",
       "rawDataDescription": "Unprocessed response from the BRAC reporting API",
@@ -2476,7 +2479,7 @@
       "rawDataTitle": "Raw Reporting Data",
       "refresh": "Refresh",
       "slowClimbers": "Slow Climbers",
-      "slowClimbersSubtitle": "Active (Progress < 50%)",
+      "slowClimbersSubtitle": "Marked slow climber at latest visit",
       "subtitle": "Coach performance and graduation readiness overview",
       "surveysCompleted": "Surveys completed",
       "filters": {

@@ -57,7 +57,7 @@ const ReportStatBox: React.FC<{ box: ReportBox }> = ({ box }) => {
 const PerformanceActivityReport: React.FC<PerformanceActivityReportProps> = ({ data }) => {
   const { t } = useLanguage();
 
-  const onboarded = pickBreakdownValue(data?.lifecycleStatusBreakdown, ['onboarded', 'Onboarded']);
+  const onboarded = data?.onboardedInWindowCount;
   const idpsDeveloped = pickBreakdownValue(data?.lifecycleStatusBreakdown, [
     'in_progress',
     'inProgress',

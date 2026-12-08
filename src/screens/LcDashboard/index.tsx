@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { VStack, HStack, Text, Box } from '@ui';
+import { VStack, HStack, Text, Box, Container, ScrollView } from '@ui';
 import TitleHeader from '@components/TitleHeader';
 import { useLanguage } from '@contexts/LanguageContext';
 import { useAuth } from '@contexts/AuthContext';
@@ -68,7 +68,7 @@ const LcDashboardScreen = ({ scoped = false }: LcDashboardScreenProps) => {
 
   const metrics = extractLcDashboardMetrics(response?.data);
 
-  return (
+  const body = (
     <VStack space="md" width="100%">
       <TitleHeader
         title={
@@ -134,6 +134,17 @@ const LcDashboardScreen = ({ scoped = false }: LcDashboardScreenProps) => {
         <GraduationCriteriaTab filters={filters} scoped={scoped} />
       )}
     </VStack>
+  );
+
+  // The admin layout already pads the page; a coach's own dashboard has none, so it
+  // gets the same page shell as the coach's participants screen.
+  if (scoped) return body;
+  return (
+    <Box flex={1}>
+      <ScrollView flex={1} bg="$accent100" p="$4">
+        <Container>{body}</Container>
+      </ScrollView>
+    </Box>
   );
 };
 
