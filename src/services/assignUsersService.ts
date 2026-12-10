@@ -23,10 +23,10 @@ declare const process: {
  * @returns A promise resolving to the supervisors response from the API
  */
 export const getSupervisorsByProvince = async (
-  params?: { provinceId?: string; page?: number; limit?: number, search?:string }
+  params?: { provinceId?: string; siteId?: string; page?: number; limit?: number, search?:string }
 ): Promise<UserSearchResponse> => {
   try {
-    const { provinceId, page = 1, limit = 100, search = "" } = params || {};
+    const { provinceId, siteId, page = 1, limit = 100, search = "" } = params || {};
     
     // Build query string
     const queryParams = new URLSearchParams({
@@ -45,6 +45,10 @@ export const getSupervisorsByProvince = async (
       requestBody.meta = {
         province: provinceId,
     };
+    }
+    // Optional site filter (same meta.site the users list API accepts)
+    if (siteId && !String(siteId).startsWith('all-')) {
+      requestBody.meta = { ...(requestBody.meta || {}), site: siteId };
     }
     
     // POST request to fetch supervisors
@@ -423,4 +427,58 @@ export const getMappedParticipantsForLC = async (params: {
     // Error is already handled by axios interceptor
     throw error;
   }
+};
+
+export interface ReassignParticipantsResult {
+  batchId: string;
+  total: number;
+  succeeded: number;
+  failed: number;
+  /** Still queued when the API answered (HTTP 202): not failed, the consumer may still move them */
+  pending?: number;
+  participants: Array<{ userId: string; status: 'SUCCESS' | 'FAILED' | 'INITIATED'; error?: string | null }>;
+}
+
+/**
+ * Reassign participants from one Linkage Champion to another. The utility service publishes a Kafka event and a
+ * consumer does the move; the API normally answers with the final result (it waits for the consumer; on 202 the
+ * participants still processing come back as `pending`, neither moved nor failed).
+ * Resolves with the per-participant result. When every participant fails the API answers 409 and the
+ * same result is on the thrown error's `data`.
+ */
+export const reassignParticipants = async (payload: {
+  targetId: string;
+  /** Entity type of the participants being moved (samiksha needs it to find their records) */
+  entityType: string;
+  participants: Array<{ userId: string; sourceId: string }>;
+  reason?: string;
+}): Promise<ReassignParticipantsResult> => {
+  // One request = one batch. Every participant carries its own sourceId (the LC it is moved from).
+  const response = await api.post<{ result: ReassignParticipantsResult & { status?: string } }>(
+    API_ENDPOINTS.REASSIGN_PARTICIPANTS,
+    {
+      targetId: payload.targetId,
+      entityType: payload.entityType,
+      reason: payload.reason,
+      users: payload.participants.map((p) => ({ userId: p.userId, sourceId: p.sourceId })),
+    },
+  );
+  const result = response.data.result as any;
+  // The API answers with `users`; the portal's result type calls them participants
+  const participants = (result.users || []).map((r: any) => ({
+    userId: String(r.userId),
+    status: r.status === 'SUCCESS' || r.status === 'FAILED' ? r.status : 'INITIATED',
+    error: r.error,
+  })) as ReassignParticipantsResult['participants'];
+  if (result.status !== 'processing') return { ...result, users: undefined, participants };
+
+  // Still queued when the API answered (202): rows not finished yet are reported as pending, not as failed
+  return {
+    batchId: result.batchId,
+    total: participants.length,
+    succeeded: participants.filter((p) => p.status === 'SUCCESS').length,
+    failed: participants.filter((p) => p.status === 'FAILED').length,
+    pending: participants.filter((p) => p.status === 'INITIATED').length,
+    participants,
+  };
 };
