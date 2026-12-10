@@ -15,6 +15,7 @@ import { useLanguage } from '@contexts/LanguageContext';
 import {
   TASK_STATUS,
   STATUS,
+  IDP_SESSION_FEATURES_ENABLED,
 } from '../../../../../constants/app.constant';
 import FileUploadModal from '../../FileEvidence/FileUploadModal';
 import EvidencePreviewModal from '../../FileEvidence/EvidencePreviewModal';
@@ -90,15 +91,20 @@ const SimpleObservationTask: React.FC<SimpleObservationTaskProps> = ({
   } = useTaskStatus(task, isOnboardingTask);
 
   // Session / training tasks are `simple` tasks mapped to a support offering.
-  const supportOfferingType: string | undefined = task.metaInformation?.support_offering_type;
+  // Older mapped tasks stored the type as { value, label }
+  const supportOfferingType: string | undefined =
+    task.metaInformation?.support_offering_type?.value ?? task.metaInformation?.support_offering_type;
   // A session task is either one already mapped to a session, or an unscheduled task whose support
   // offering type can be scheduled (this is what shows the Schedule button and its prompt).
   const hasMappedSession = task.metaInformation?.sessionId !== undefined && task.metaInformation?.sessionId !== null;
-  const isSessionTask =
+  const isSchedulableTask =
     !isObservationTask &&
     (hasMappedSession ||
       (!!supportOfferingType &&
         (Object.values(SUPPORT_OFFERING_TYPE_VALUES) as string[]).includes(supportOfferingType)));
+  const isSessionTask = IDP_SESSION_FEATURES_ENABLED && isSchedulableTask;
+  // Session features off: these tasks show the plain Upload button instead of the template's "Schedule" label/icon
+  const useDefaultUploadButton = !IDP_SESSION_FEATURES_ENABLED && isSchedulableTask;
   const menteeId = config?.profileInfo?.userId ?? participantId;
   const sessionStatus = useTaskSessionStatus(
     menteeId,
@@ -131,13 +137,13 @@ const SimpleObservationTask: React.FC<SimpleObservationTaskProps> = ({
     () =>
       (!isPreview || !!task?.isDeletable) &&
       // A custom task created from a session only offers delete (no Schedule/Update button).
-      !(task?.isCustomTask && task.metaInformation?.sessionId !== undefined && task.metaInformation?.sessionId !== null),
+      !(IDP_SESSION_FEATURES_ENABLED && task?.isCustomTask && task.metaInformation?.sessionId !== undefined && task.metaInformation?.sessionId !== null),
     [isPreview, task],
   );
 
   const actionIconName = useMemo(
-    () => getActionIconName(task),
-    [task.metaInformation?.icon, task.type],
+    () => (useDefaultUploadButton ? 'Upload' : getActionIconName(task)),
+    [useDefaultUploadButton, task.metaInformation?.icon, task.type],
   );
 
   const uploadConfig = useMemo(
@@ -349,6 +355,7 @@ const SimpleObservationTask: React.FC<SimpleObservationTaskProps> = ({
         handleRejectTask={handleRejectTask}
         isSyncTaskId={isSyncTaskId}
         isSessionTask={isSessionTask}
+        useDefaultUploadButton={useDefaultUploadButton}
         sessionStatus={sessionStatus}
         isCoachSession={isCoachSession}
         t={t}
