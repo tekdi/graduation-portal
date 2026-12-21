@@ -31,10 +31,11 @@ import { useLanguage } from '@contexts/LanguageContext';
 import { usePlatform } from '@utils/platform';
 import { theme } from '@config/theme';
 import {
+  AdminSettings,
+  DEFAULT_ADMIN_SETTINGS,
   FormCard,
   FormCopyTarget,
   FormDetails,
-  FormImpact,
   FormQuestion,
   FormQuestionOption,
   FormQuestionUpdate,
@@ -43,9 +44,10 @@ import {
 } from '@app-types/templateManagement';
 import {
   copyFormQuestion,
+  deleteFormQuestion,
   editFormQuestion,
+  getAdminSettings,
   getFormDetails,
-  getFormImpact,
   reorderFormQuestions,
 } from '../../../services/templateManagementService';
 import FormStatusBadge from '../FormStatusBadge';
@@ -67,13 +69,24 @@ const TEXT_MAX_LENGTH = 500;
 
 const iconColor = theme.tokens.colors.textMutedForeground;
 
-/** Read-only preview of one question as the LC sees it, with Edit and Duplicate actions */
+// Duplicated questions get "_COPY_<timestamp>" in their code (samiksha)
+const COPY_CODE_MARKER = '_COPY_';
+
+// Short question code: "Q1" for the original, "Q1_COPY" for a duplicate (the timestamps are left out)
+const shortQuestionCode = (externalId: string) => {
+  const code = externalId.split('_')[0];
+  return externalId.includes(COPY_CODE_MARKER) ? `${code}_COPY` : code;
+};
+
+/** Read-only preview of one question as the LC sees it, with Edit, Duplicate and Delete actions */
 const QuestionPreview: React.FC<{
   question: FormQuestion;
   index: number;
   optionLabelOf: (externalId: string, value: any) => string;
-  onEdit: () => void;
-  onDuplicate: () => void;
+  /** Each action is left out when it is turned off in Settings */
+  onEdit?: () => void;
+  onDuplicate?: () => void;
+  onDelete?: () => void;
   isBusy: boolean;
   canDrag?: boolean;
 }> = ({
@@ -82,6 +95,7 @@ const QuestionPreview: React.FC<{
   optionLabelOf,
   onEdit,
   onDuplicate,
+  onDelete,
   isBusy,
   canDrag,
 }) => {
@@ -110,16 +124,29 @@ const QuestionPreview: React.FC<{
           )}
         </VStack>
         <HStack space="xs">
-          <Pressable {...styles.iconButton} onPress={onEdit} disabled={isBusy}>
-            <LucideIcon name="Pencil" size={14} color={iconColor} />
-          </Pressable>
-          <Pressable
-            {...styles.iconButton}
-            onPress={onDuplicate}
-            disabled={isBusy}
-          >
-            <LucideIcon name="Copy" size={14} color={iconColor} />
-          </Pressable>
+          {onEdit && (
+            <Pressable {...styles.iconButton} onPress={onEdit} disabled={isBusy}>
+              <LucideIcon name="Pencil" size={14} color={iconColor} />
+            </Pressable>
+          )}
+          {onDuplicate && (
+            <Pressable
+              {...styles.iconButton}
+              onPress={onDuplicate}
+              disabled={isBusy}
+            >
+              <LucideIcon name="Copy" size={14} color={iconColor} />
+            </Pressable>
+          )}
+          {onDelete && (
+            <Pressable
+              {...styles.iconButton}
+              onPress={onDelete}
+              disabled={isBusy}
+            >
+              <LucideIcon name="Trash2" size={14} color={iconColor} />
+            </Pressable>
+          )}
         </HStack>
       </HStack>
 
@@ -169,8 +196,9 @@ const QuestionPreview: React.FC<{
             {typeKey ? t(typeKey) : question.responseType}
           </Text>
         </HStack>
-        {!!question.page && <Text {...styles.fieldMeta}>{question.page}</Text>}
-        <Text {...styles.fieldMeta}>{question.externalId}</Text>
+        <Text {...styles.fieldMeta}>
+          {shortQuestionCode(question.externalId)}
+        </Text>
       </HStack>
     </VStack>
   );
@@ -201,18 +229,22 @@ const previewNewValues = (
   return preview;
 };
 
+type OptionRules = Pick<AdminSettings, 'canAddOption' | 'canEditOption' | 'canDeleteOption'>;
+
 /**
  * Edit modal: question text, secondary text, options and hint. Existing options keep their value (answers are saved
  * with it); new options get the next value from samiksha. An option another question depends on cannot be removed.
+ * Adding, relabelling and removing existing options follow the Settings toggles (new options stay editable).
  */
 const EditQuestionModal: React.FC<{
   question: FormQuestion | null;
   templateType: FormTemplateType;
   /** Option value -> text of the question shown based on it */
   lockedOptions: Record<string, string>;
+  optionRules: OptionRules;
   onClose: () => void;
   onSave: (data: FormQuestionUpdate) => Promise<void>;
-}> = ({ question, templateType, lockedOptions, onClose, onSave }) => {
+}> = ({ question, templateType, lockedOptions, optionRules, onClose, onSave }) => {
   const { t } = useLanguage();
   const [values, setValues] = useState<Omit<FormQuestionUpdate, 'options'>>({});
   const [options, setOptions] = useState<EditableOption[]>([]);
@@ -342,11 +374,21 @@ const EditQuestionModal: React.FC<{
             <Text {...styles.fieldMeta}>
               {t('admin.formsSurveys.edit.optionsHelper')}
             </Text>
+            {!(
+              optionRules.canAddOption &&
+              optionRules.canEditOption &&
+              optionRules.canDeleteOption
+            ) && (
+              <Text {...styles.fieldMeta}>
+                {t('admin.formsSurveys.edit.optionChangesOff')}
+              </Text>
+            )}
             {options.map(option => {
-              const lockedBy =
-                option.value === ''
-                  ? undefined
-                  : lockedOptions[String(option.value)];
+              const isExisting = option.value !== '';
+              const lockedBy = isExisting
+                ? lockedOptions[String(option.value)]
+                : undefined;
+              const canRemove = !isExisting || optionRules.canDeleteOption;
               return (
                 <VStack key={option.key} space="xs">
                   <HStack space="sm" alignItems="center">
@@ -360,7 +402,9 @@ const EditQuestionModal: React.FC<{
                     <Input
                       flex={1}
                       {...styles.optionInput}
-                      isDisabled={isSaving}
+                      isDisabled={
+                        isSaving || (isExisting && !optionRules.canEditOption)
+                      }
                       isInvalid={showTextError && !option.label.trim()}
                     >
                       <InputField
@@ -374,18 +418,22 @@ const EditQuestionModal: React.FC<{
                         }
                       />
                     </Input>
-                    <Pressable
-                      {...styles.iconButton}
-                      opacity={lockedBy || options.length === 1 ? 0.4 : 1}
-                      disabled={isSaving || !!lockedBy || options.length === 1}
-                      onPress={() => removeOption(option.key)}
-                    >
-                      <LucideIcon
-                        name="Trash2"
-                        size={14}
-                        color={theme.tokens.colors.error600}
-                      />
-                    </Pressable>
+                    {canRemove && (
+                      <Pressable
+                        {...styles.iconButton}
+                        opacity={lockedBy || options.length === 1 ? 0.4 : 1}
+                        disabled={
+                          isSaving || !!lockedBy || options.length === 1
+                        }
+                        onPress={() => removeOption(option.key)}
+                      >
+                        <LucideIcon
+                          name="Trash2"
+                          size={14}
+                          color={theme.tokens.colors.error600}
+                        />
+                      </Pressable>
+                    )}
                   </HStack>
                   {!!lockedBy && (
                     <Text {...styles.fieldMeta}>
@@ -397,22 +445,24 @@ const EditQuestionModal: React.FC<{
                 </VStack>
               );
             })}
-            <Pressable
-              {...styles.addOptionButton}
-              onPress={addOption}
-              disabled={isSaving}
-            >
-              <HStack space="xs" alignItems="center">
-                <LucideIcon
-                  name="Plus"
-                  size={14}
-                  color={theme.tokens.colors.primary500}
-                />
-                <Text {...styles.addOptionText}>
-                  {t('admin.formsSurveys.edit.addOption')}
-                </Text>
-              </HStack>
-            </Pressable>
+            {optionRules.canAddOption && (
+              <Pressable
+                {...styles.addOptionButton}
+                onPress={addOption}
+                disabled={isSaving}
+              >
+                <HStack space="xs" alignItems="center">
+                  <LucideIcon
+                    name="Plus"
+                    size={14}
+                    color={theme.tokens.colors.primary500}
+                  />
+                  <Text {...styles.addOptionText}>
+                    {t('admin.formsSurveys.edit.addOption')}
+                  </Text>
+                </HStack>
+              </Pressable>
+            )}
           </VStack>
         )}
 
@@ -544,10 +594,19 @@ const CardQuestions: React.FC<{
   card: FormCard;
   optionLabelOf: (externalId: string, value: any) => string;
   isBusy: boolean;
-  onEdit: (question: FormQuestion) => void;
-  onDuplicate: (question: FormQuestion) => void;
+  onEdit?: (question: FormQuestion) => void;
+  onDuplicate?: (question: FormQuestion) => void;
+  onDelete?: (question: FormQuestion) => void;
   onReorder: (ordered: FormQuestion[]) => Promise<boolean>;
-}> = ({ card, optionLabelOf, isBusy, onEdit, onDuplicate, onReorder }) => {
+}> = ({
+  card,
+  optionLabelOf,
+  isBusy,
+  onEdit,
+  onDuplicate,
+  onDelete,
+  onReorder,
+}) => {
   // Local order so a dropped question moves at once; reset whenever fresh data arrives
   const [questions, setQuestions] = useState(card.questions);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -588,8 +647,9 @@ const CardQuestions: React.FC<{
               optionLabelOf={optionLabelOf}
               isBusy={isBusy}
               canDrag={canDrag}
-              onEdit={() => onEdit(question)}
-              onDuplicate={() => onDuplicate(question)}
+              onEdit={onEdit && (() => onEdit(question))}
+              onDuplicate={onDuplicate && (() => onDuplicate(question))}
+              onDelete={onDelete && (() => onDelete(question))}
             />
           </>
         );
@@ -772,7 +832,94 @@ const DuplicateQuestionModal: React.FC<{
   );
 };
 
-/** View Form: questions by tab and card, as the LC sees them; questions can be edited and duplicated */
+/** Delete confirmation; not offered when other questions are shown based on it or it is the only question of its tab */
+const DeleteQuestionModal: React.FC<{
+  question: FormQuestion | null;
+  tabs: FormTab[];
+  questions: FormQuestion[];
+  templateType: FormTemplateType;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+}> = ({ question, tabs, questions, templateType, onClose, onConfirm }) => {
+  const { t } = useLanguage();
+  const [isDeleting, setIsDeleting] = useState(false);
+  const dependents = question
+    ? questions.filter(item =>
+        item.conditions.some(
+          condition => condition.parentExternalId === question.externalId,
+        ),
+      )
+    : [];
+  const isLastInTab =
+    !!question && (findCard(tabs, question)?.tab.questionCount ?? 0) <= 1;
+  const canDelete = !!question && !dependents.length && !isLastInTab;
+
+  const handleConfirm = async () => {
+    setIsDeleting(true);
+    try {
+      await onConfirm();
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  return (
+    <Modal
+      isOpen={!!question}
+      onClose={isDeleting ? () => {} : onClose}
+      size="md"
+      headerIcon={
+        <LucideIcon
+          name="Trash2"
+          size={20}
+          color={theme.tokens.colors.error600}
+        />
+      }
+      headerTitle={t('admin.formsSurveys.delete.title')}
+      showCloseButton
+      cancelButtonText={t('common.cancel')}
+      confirmButtonText={
+        canDelete ? t('admin.formsSurveys.delete.confirm') : undefined
+      }
+      confirmButtonColor={theme.tokens.colors.error600}
+      confirmLoading={isDeleting}
+      onCancel={onClose}
+      onConfirm={canDelete ? handleConfirm : undefined}
+    >
+      <VStack space="md">
+        <Text {...styles.settingLabel}>{question?.questionText}</Text>
+
+        {canDelete ? (
+          <>
+            <Text {...styles.fieldMeta}>
+              {t('admin.formsSurveys.delete.message')}
+            </Text>
+            <Text {...styles.fieldMeta}>
+              {t(`admin.formsSurveys.delete.scope.${templateType}`)}
+            </Text>
+          </>
+        ) : (
+          <Box {...styles.warningBox}>
+            <HStack space="sm" alignItems="flex-start">
+              <LucideIcon name="AlertTriangle" size={16} color="$warning600" />
+              <Text flex={1} {...styles.warningText}>
+                {dependents.length
+                  ? t('admin.formsSurveys.delete.usedByQuestions', {
+                      questions: dependents
+                        .map(item => `"${item.questionText}"`)
+                        .join(', '),
+                    })
+                  : t('admin.formsSurveys.delete.lastInTab')}
+              </Text>
+            </HStack>
+          </Box>
+        )}
+      </VStack>
+    </Modal>
+  );
+};
+
+/** View Form: questions by tab and card, as the LC sees them; questions can be edited, duplicated and deleted */
 const FormViewScreen = () => {
   const { t } = useLanguage();
   const { isMobile } = usePlatform();
@@ -783,22 +930,26 @@ const FormViewScreen = () => {
     (route.params as { formId?: string } | undefined)?.formId || '';
 
   const [form, setForm] = useState<FormDetails | null>(null);
-  const [impact, setImpact] = useState<FormImpact | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedTab, setSelectedTab] = useState('');
   const [editing, setEditing] = useState<FormQuestion | null>(null);
   const [duplicating, setDuplicating] = useState<FormQuestion | null>(null);
+  const [deleting, setDeleting] = useState<FormQuestion | null>(null);
+  // Question actions stay hidden until Settings load; the utility service blocks a turned-off action anyway
+  const [settings, setSettings] = useState<AdminSettings | null>(null);
+
+  useEffect(() => {
+    getAdminSettings()
+      .then(setSettings)
+      .catch(() => setSettings(DEFAULT_ADMIN_SETTINGS));
+  }, []);
 
   const load = useCallback(async () => {
     if (!formId) return;
     try {
-      const [details, formImpact] = await Promise.all([
-        getFormDetails(formId),
-        getFormImpact(formId),
-      ]);
+      const details = await getFormDetails(formId);
       setForm(details);
-      setImpact(formImpact);
       setSelectedTab(current =>
         details.tabs.some(tab => tab.code === current)
           ? current
@@ -892,6 +1043,21 @@ const FormViewScreen = () => {
     }
   };
 
+  const handleDelete = async () => {
+    if (!deleting) return;
+    try {
+      await deleteFormQuestion(deleting.id);
+      showAlert('success', t('admin.formsSurveys.delete.done'));
+      setDeleting(null);
+      await load();
+    } catch (err: any) {
+      showAlert(
+        'error',
+        err?.response?.data?.message || t('admin.formsSurveys.delete.failed'),
+      );
+    }
+  };
+
   // A card's questions are in one criteria (checked on the data), so the new order goes to that criteria
   const handleReorder = async (ordered: FormQuestion[]) => {
     try {
@@ -960,11 +1126,6 @@ const FormViewScreen = () => {
       value: t(`admin.formsSurveys.templateType.${form.templateType}`),
     },
     {
-      key: 'externalId',
-      label: t('admin.formsSurveys.view.externalId'),
-      value: form.externalId,
-    },
-    {
       key: 'sections',
       label: t('admin.formsSurveys.view.totalSections'),
       value: t('admin.formsSurveys.view.sectionsCount', {
@@ -977,29 +1138,6 @@ const FormViewScreen = () => {
       value: t('admin.formsSurveys.view.questionsCount', {
         count: form.questions.length,
       }),
-    },
-  ];
-
-  const impactRows = [
-    {
-      key: 'copies',
-      label: t('admin.formsSurveys.view.lcCopies'),
-      value: impact?.childSolutions ?? 0,
-    },
-    {
-      key: 'observations',
-      label: t('admin.formsSurveys.view.observations'),
-      value: impact?.observations ?? 0,
-    },
-    {
-      key: 'inProgress',
-      label: t('admin.formsSurveys.view.inProgressSubmissions'),
-      value: impact?.inProgressSubmissions ?? 0,
-    },
-    {
-      key: 'completed',
-      label: t('admin.formsSurveys.view.completedSubmissions'),
-      value: impact?.completedSubmissions ?? 0,
     },
   ];
 
@@ -1083,15 +1221,18 @@ const FormViewScreen = () => {
                 card={card}
                 optionLabelOf={optionLabelOf}
                 isBusy={isLoading}
-                onEdit={setEditing}
-                onDuplicate={setDuplicating}
+                onEdit={settings?.canEditQuestion ? setEditing : undefined}
+                onDuplicate={
+                  settings?.canDuplicateQuestion ? setDuplicating : undefined
+                }
+                onDelete={settings?.canDeleteQuestion ? setDeleting : undefined}
                 onReorder={handleReorder}
               />
             </Box>
           ))}
         </VStack>
 
-        {/* Form information and where changes reach */}
+        {/* Form information */}
         <VStack
           space="md"
           flex={isMobile ? undefined : 1}
@@ -1113,28 +1254,6 @@ const FormViewScreen = () => {
               </VStack>
             ))}
           </Box>
-
-          <Box {...styles.card}>
-            <Text {...styles.settingsCardTitle}>
-              {t('admin.formsSurveys.view.whereChangesGo')}
-            </Text>
-            {impactRows.map((row, index) => (
-              <HStack
-                key={row.key}
-                alignItems="center"
-                justifyContent="space-between"
-                mt={index > 0 ? '$2' : '$0'}
-              >
-                <Text {...styles.settingLabel}>{row.label}</Text>
-                <Text {...styles.infoValue} mt="$0">
-                  {row.value}
-                </Text>
-              </HStack>
-            ))}
-            <Text {...styles.settingHelper}>
-              {t(`admin.formsSurveys.changeScope.${form.templateType}`)}
-            </Text>
-          </Box>
         </VStack>
       </HStack>
 
@@ -1142,6 +1261,7 @@ const FormViewScreen = () => {
         question={editing}
         templateType={form.templateType}
         lockedOptions={lockedOptions}
+        optionRules={settings || DEFAULT_ADMIN_SETTINGS}
         onClose={() => setEditing(null)}
         onSave={handleEditSave}
       />
@@ -1152,6 +1272,15 @@ const FormViewScreen = () => {
         templateType={form.templateType}
         onClose={() => setDuplicating(null)}
         onConfirm={handleDuplicate}
+      />
+
+      <DeleteQuestionModal
+        question={deleting}
+        tabs={form.tabs}
+        questions={form.questions}
+        templateType={form.templateType}
+        onClose={() => setDeleting(null)}
+        onConfirm={handleDelete}
       />
     </VStack>
   );

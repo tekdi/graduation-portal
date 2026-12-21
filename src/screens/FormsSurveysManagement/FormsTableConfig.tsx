@@ -1,11 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, Text } from '@ui';
-import { LucideIcon, Menu } from '@ui';
 import { ColumnDef } from '@app-types/components';
 import { TYPOGRAPHY } from '@constants/TYPOGRAPHY';
-import { theme } from '@config/theme';
-import { styles as dataTableStyles } from '@components/DataTable/Styles';
-import { MenuItemData } from '@components/ui/Menu';
 import { FormListItem } from '@app-types/templateManagement';
 import FormStatusBadge from './FormStatusBadge';
 import { formsSurveysStyles as styles } from './Styles';
@@ -14,72 +10,27 @@ export interface FormActionHandlers {
   onView: (form: FormListItem) => void;
 }
 
-const menuIcon = {
-  iconColor: theme.tokens.colors.textMutedForeground,
-  iconSizeValue: 16,
-};
-
-// Questions are edited and duplicated inside the form (View Form). Duplicating a whole form and View Data
-// have no API yet, so they stay "coming soon".
-const FORM_MENU_ITEMS: MenuItemData[] = [
-  {
-    key: 'view',
-    label: 'admin.formsSurveys.actionMenu.view',
-    textValue: 'View Form',
-    iconName: 'Eye',
-    ...menuIcon,
-  },
-  {
-    key: 'edit',
-    label: 'admin.formsSurveys.actionMenu.edit',
-    textValue: 'Edit',
-    iconName: 'Pencil',
-    ...menuIcon,
-  },
-  {
-    key: 'duplicate',
-    label: 'admin.formsSurveys.actionMenu.duplicate',
-    textValue: 'Duplicate',
-    iconName: 'Copy',
-    isComingSoon: true,
-    ...menuIcon,
-  },
-  {
-    key: 'view-data',
-    label: 'admin.formsSurveys.actionMenu.viewData',
-    textValue: 'View Data',
-    iconName: 'Database',
-    isComingSoon: true,
-    ...menuIcon,
-  },
-];
-
-const getCustomTrigger = (triggerProps: any) => (
-  <Pressable {...triggerProps} {...dataTableStyles.customTrigger}>
-    <LucideIcon
-      name="MoreVertical"
-      size={20}
-      color={theme.tokens.colors.textForeground}
-    />
-  </Pressable>
-);
-
-const ActionsColumn: React.FC<{
-  form: FormListItem;
-  handlers: FormActionHandlers;
-}> = ({ form, handlers }) => {
-  const handleSelect = (key: string) => {
-    if (key === 'view' || key === 'edit') handlers.onView(form);
-  };
+const FormNameCell: React.FC<{ form: FormListItem; onView: (form: FormListItem) => void }> = ({
+  form,
+  onView,
+}) => {
+  const [isHovered, setIsHovered] = useState(false);
 
   return (
-    <Menu
-      items={FORM_MENU_ITEMS}
-      placement="bottom right"
-      offset={5}
-      trigger={getCustomTrigger}
-      onSelect={handleSelect}
-    />
+    <Pressable
+      {...styles.formNameLink}
+      onPress={() => onView(form)}
+      onHoverIn={() => setIsHovered(true)}
+      onHoverOut={() => setIsHovered(false)}
+    >
+      <Text
+        {...TYPOGRAPHY.paragraph}
+        {...styles.formNameText}
+        {...(isHovered ? styles.formNameTextHovered : {})}
+      >
+        {form.name}
+      </Text>
+    </Pressable>
   );
 };
 
@@ -104,13 +55,7 @@ export const getFormsColumns = (
     key: 'name',
     label: 'admin.formsSurveys.table.formName',
     flex: 2,
-    render: form => (
-      <Pressable onPress={() => handlers.onView(form)}>
-        <Text {...TYPOGRAPHY.paragraph} {...styles.formNameText}>
-          {form.name}
-        </Text>
-      </Pressable>
-    ),
+    render: form => <FormNameCell form={form} onView={handlers.onView} />,
     mobileConfig: { leftRank: 1, showLabel: false },
   },
   {
@@ -157,12 +102,5 @@ export const getFormsColumns = (
     flex: 0.8,
     render: form => <FormStatusBadge status={form.status} />,
     mobileConfig: { rightRank: 1, showLabel: false },
-  },
-  {
-    key: 'actions',
-    label: 'admin.formsSurveys.table.actions',
-    flex: 0.6,
-    render: form => <ActionsColumn form={form} handlers={handlers} />,
-    mobileConfig: { fullWidthRank: 1, showLabel: false },
   },
 ];
