@@ -2,7 +2,9 @@ import TitleHeader from '@components/TitleHeader';
 import { titleHeaderStyles } from '@components/TitleHeader/Styles';
 import { VStack, HStack, Button, Text, Card, Box, LucideIcon } from '@ui';
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
-import { getWorkProvinceIds } from '../../utils/workScope';
+import { getWorkProvinceIds, getWorkSiteIds, getWorkLabels } from '../../utils/workScope';
+import MissingProgramIdBanner from '@components/MissingProgramIdBanner';
+import { getGlobalProgramId } from '@utils/programId';
 import { useLanguage } from '@contexts/LanguageContext';
 import type { ViewProps, TextProps } from 'react-native';
 import DataTable from '@components/DataTable';
@@ -11,14 +13,13 @@ import {
   SearchFilter,
   ParticipantSearchFilter,
   useSupervisorFilterOptions,
-  useSiteFilterOptions,
-  useParticipantFilterOptions,
+  useScopedProvinceSiteFilters,
 } from '@constants/ASSIGN_USERS_FILTERS';
 import type { PaginatedSelectFetchParams, PaginatedSelectFetchResult } from '@constants/USER_MANAGEMENT';
 import UserAvatarCard from '@components/UserAvatarCard';
 import { AssignUsersStyles } from './Styles';
 import { theme } from '@config/theme';
-import { getLinkageChampions, assignLCsToSupervisor, getMappedLCsForSupervisor, getParticipants, assignParticipantsToLC, getMappedParticipantsForLC, getSupervisorsByProvince } from '../../services/assignUsersService';
+import { getLinkageChampions, assignLCsToSupervisor, getMappedLCsForSupervisor, getUnassignedParticipants, assignParticipantsToLC, getMappedParticipantsForLC, getSupervisorOptions } from '../../services/assignUsersService';
 import { getInitials } from '@utils/helper';
 import { useIsTenantAdmin, useAuth } from '../../contexts/AuthContext';
 import ParticipantReassign from './ParticipantReassign';
@@ -62,17 +63,27 @@ const AssignUsersScreen = () => {
  const selectedSupervisor = (supervisorFilterValues.selectSupervisor_item as any) || null;
  
  const [lcFilterValues, setLcFilterValues] = useState<Record<string, any>>({});
-const shouldLoadLcSiteFilters =
+const shouldLoadLcScopeFilters =
   activeTab === 'LC_TO_SUPERVISOR' && !!supervisorFilterValues.selectSupervisor;
 
-// Get dynamic site filter options for Step 2 based on province selected in Step 1
-const { filters: lcSiteFilterOptions } = useSiteFilterOptions(
-  supervisorFilterValues.filterByProvince,
-  shouldLoadLcSiteFilters
+// Step 2 province/site filters are limited to the selected supervisor's work scope;
+// the first province and site are preselected.
+const supervisorScopeProvinceIds = useMemo(() => getWorkProvinceIds(selectedSupervisor), [selectedSupervisor]);
+const supervisorScopeSiteIds = useMemo(() => getWorkSiteIds(selectedSupervisor), [selectedSupervisor]);
+const {
+  filters: lcScopeFilterOptions,
+  provinceIds: lcProvinceIds,
+  siteIds: lcSiteIds,
+  ready: lcScopeReady,
+} = useScopedProvinceSiteFilters(
+  lcFilterValues,
+  supervisorScopeProvinceIds,
+  supervisorScopeSiteIds,
+  shouldLoadLcScopeFilters,
 );
 
-// Combine search filter with dynamic site filter for Step 2 (no province dropdown)
-const AssignLCFilterOptions = [SearchFilter, ...lcSiteFilterOptions];
+// Combine search filter with the scoped province/site filters for Step 2
+const AssignLCFilterOptions = [SearchFilter, ...lcScopeFilterOptions];
 
 // selectedSupervisorId: directly from the value stored by PaginatedSelect
 const selectedSupervisorId = String(supervisorFilterValues.selectSupervisor || '');
@@ -102,45 +113,49 @@ const [participantsRefreshKey, setParticipantsRefreshKey] = useState(0);
  const [mappedLCsPage, setMappedLCsPage] = useState(1);
  const [mappedLCsPageSize, setMappedLCsPageSize] = useState(5);
  const [mappedLCsTotal, setMappedLCsTotal] = useState(0);
+ // Pagination state for the unassigned coaches list (Step 2)
+ const [lcsPage, setLcsPage] = useState(1);
+ const [lcsPageSize, setLcsPageSize] = useState(5);
+ const [lcsTotal, setLcsTotal] = useState(0);
+ const [lcsRefreshKey, setLcsRefreshKey] = useState(0);
 const shouldLoadParticipantFilters =
   activeTab === 'PARTICIPANT_TO_LC' && !!selectedLcId;
 
- // tenant_admin (Supervisor) is locked to their own province when assigning participants to LCs
- const supervisorProvinceIds = useMemo(() => (isSupervisor ? getWorkProvinceIds(user) : []), [isSupervisor, user]);
- const supervisorOwnProvinceId = supervisorProvinceIds[0] || '';
-
- // Get dynamic participant filter options (Province and Site)
- // Only lock the province filter when the supervisor/tenant_admin actually
- // has a province set on their profile - otherwise leave it enabled so they
- // can browse/see participants across all provinces.
- const { filters: participantProvinceSiteFilters } = useParticipantFilterOptions(
-   participantFilterValues.filterByProvince,
+ // Step 2 participant province/site filters are limited to the selected coach's work scope
+ // (falling back to the logged-in supervisor's own scope); first province and site are preselected.
+ const participantScopeProvinceIds = useMemo(() => {
+   const lcScope = getWorkProvinceIds(selectedLc);
+   return lcScope.length > 0 ? lcScope : isSupervisor ? getWorkProvinceIds(user) : [];
+ }, [selectedLc, isSupervisor, user]);
+ const participantScopeSiteIds = useMemo(() => {
+   const lcScope = getWorkSiteIds(selectedLc);
+   return lcScope.length > 0 ? lcScope : isSupervisor ? getWorkSiteIds(user) : [];
+ }, [selectedLc, isSupervisor, user]);
+ const {
+   filters: participantProvinceSiteFilters,
+   provinceIds: participantProvinceIds,
+   siteIds: participantSiteIds,
+   ready: participantScopeReady,
+ } = useScopedProvinceSiteFilters(
+   participantFilterValues,
+   participantScopeProvinceIds,
+   participantScopeSiteIds,
    shouldLoadParticipantFilters,
-   isSupervisor && supervisorProvinceIds.length === 1,
-   supervisorProvinceIds
  );
  const AssignParticipantFilterOptions = [ParticipantSearchFilter, ...participantProvinceSiteFilters];
-
- // Auto-select the tenant_admin's own province and keep it locked while on this tab
- useEffect(() => {
-   if (
-     isSupervisor &&
-     activeTab === 'PARTICIPANT_TO_LC' &&
-     supervisorOwnProvinceId &&
-     !supervisorProvinceIds.includes(participantFilterValues.filterByProvince)
-   ) {
-     setParticipantFilterValues((prev) => ({ ...prev, filterByProvince: supervisorOwnProvinceId }));
-   }
- }, [isSupervisor, activeTab, supervisorOwnProvinceId, supervisorProvinceIds, participantFilterValues.filterByProvince]);
 
 useEffect(() => {
   setParticipantsPage(1);
 }, [
   selectedLcId,
-  participantFilterValues.filterByProvince,
-  participantFilterValues.site,
+  participantProvinceIds.join(','),
+  participantSiteIds.join(','),
   participantFilterValues.search,
 ]);
+
+useEffect(() => {
+  setLcsPage(1);
+}, [selectedSupervisorId, lcProvinceIds.join(','), lcSiteIds.join(','), lcFilterValues.search]);
 
 useEffect(() => {
   setMappedLCsPage(1);
@@ -150,16 +165,7 @@ useEffect(() => {
  // (no province filter in that tab — loads all supervisors)
  const fetchSupervisorsForSelect = useCallback(
    async ({ page,search, limit }: PaginatedSelectFetchParams): Promise<PaginatedSelectFetchResult> => {
-     const response = await getSupervisorsByProvince({ page, limit, search });
-     const data = response.result?.data || [];
-     return {
-       data: data.map((s: any) => ({
-         label: s.name || s.full_name || s.email || 'Unknown',
-         value: String(s.id || s._id || s.email || ''),
-         ...s,
-       })),
-       total: response.result?.total ?? response.result?.count ?? data.length,
-     };
+     return getSupervisorOptions({ page, limit, search });
    },
    [],
  );
@@ -198,6 +204,9 @@ useEffect(() => {
            lc.userDetails?.local_municipality?.label ||
            '',
          status: 'assigned',
+         work_provinces: lc.userDetails?.work_provinces ?? lc.work_provinces,
+         work_sites: lc.userDetails?.work_sites ?? lc.work_sites,
+         province_id: lc.userDetails?.province,
        })),
        total:
          response.total ??
@@ -216,12 +225,6 @@ useEffect(() => {
      values.selectSupervisor = undefined;
      setAssignedParticipants([]);
      setSelectedLc(null);
-     // Clear site filter in Step 2 when province changes
-     setLcFilterValues((prev) => {
-       const updated = { ...prev };
-       delete updated.site;
-       return updated;
-     });
    }
    // Reset assigned participants and selected LC when supervisor changes (for Participant to LC tab)
    if (values.selectSupervisor !== supervisorFilterValues.selectSupervisor) {
@@ -229,6 +232,8 @@ useEffect(() => {
      setSelectedLc(null);
      // Clear LC selection when supervisor changes
      values.selectLC = null;
+     // Step 2 province/site belong to the previous supervisor's scope
+     setLcFilterValues({});
    }
    
   // Handle LC selection from filter
@@ -345,6 +350,8 @@ useEffect(() => {
     });
 
     setMappedLCs(lcs);
+    // Assigned coaches drop out of the unassigned list - reload it
+    setLcsRefreshKey((prev) => prev + 1);
     
     // Return success indicator
     return { success: true };
@@ -453,7 +460,7 @@ const getAvailableParticipants = () => {
 };
 
 
- // Fetch coaches when province, site, or search filters change
+ // Fetch unassigned coaches when the supervisor, province, site, search or page changes
  useEffect(() => {
    const fetchLinkageChampions = async () => {
      if (
@@ -461,64 +468,86 @@ const getAvailableParticipants = () => {
        !supervisorFilterValues.selectSupervisor
      ) {
        setLinkageChampions([]);
+       setLcsTotal(0);
+       return;
+     }
+     // Wait until the preselected province/site are known
+     if (!lcScopeReady) return;
+
+     if (!getGlobalProgramId()) {
+       setLinkageChampions([]);
+       setLcsTotal(0);
        return;
      }
 
      try {
        setIsLoadingLCs(true);
-       // Get programId from environment variable
-       // @ts-ignore - process.env is injected by webpack DefinePlugin on web, available in React Native
-       const programId = process.env.GLOBAL_LC_PROGRAM_ID;
-       
-       if (!programId) {
-         console.error('GLOBAL_LC_PROGRAM_ID is not defined in environment variables');
-         setLinkageChampions([]);
-         return;
-       }
-       
-       // Get site and search from LC filter values (Step 2) - no province filter
-       const site = lcFilterValues.site;
        const search = lcFilterValues.search;
-       
-       const response = await getLinkageChampions(programId, {
-         excludeMapped: true,
-         limit: 100,
-         site: site && site !== 'all-sites' ? site : undefined,
+
+       const response = await getLinkageChampions({
+         page: lcsPage,
+         limit: lcsPageSize,
+         provinceIds: lcProvinceIds,
+         siteIds: lcSiteIds,
          search: search && String(search).trim() ? String(search).trim() : undefined,
        });
-       
+
+       const data = response.result?.data || [];
+       setLcsTotal(
+         (response as any).total ?? response.result?.total ?? response.result?.count ?? data.length,
+       );
+
        // Transform API response to match expected format
-       const lcs = (response.result?.data || []).map((lc: any) => {
+       const lcs = data.map((lc: any) => {
          const name = lc.name || lc.full_name || lc.email || 'Unknown';
          const value = lc.id || lc._id || lc.email || name;
-         // Extract location from meta or use default
+         // Work scope (several provinces/sites), else the single province/site
+         const province =
+           getWorkLabels(lc.work_provinces ?? lc.userDetails?.work_provinces) ||
+           lc.province?.label || '';
+         const site =
+           getWorkLabels(lc.work_sites ?? lc.userDetails?.work_sites) ||
+           lc.site?.label || '';
+         // The user's own location, then (on the next line) their province and site
          const location = lc.meta?.location || lc.location || '';
-         
+         const provinceSite = [province, site].filter(Boolean).join(' • ');
+
          return {
            labelKey: name,
            value: String(value),
            location: location,
+           provinceSite,
+           province,
+           site,
            status: 'unassigned',
            email: lc.email || '',
            id: value,
          };
        });
-       
+
        setLinkageChampions(lcs);
      } catch (error) {
        console.error('Error fetching coaches:', error);
        setLinkageChampions([]);
+       setLcsTotal(0);
      } finally {
        setIsLoadingLCs(false);
      }
    };
 
    fetchLinkageChampions();
+// ids are tracked via their joined keys so a new array identity doesn't refetch
+// eslint-disable-next-line react-hooks/exhaustive-deps
 }, [
   activeTab,
   supervisorFilterValues.selectSupervisor,
-  lcFilterValues.site,
+  lcScopeReady,
+  lcProvinceIds.join(','),
+  lcSiteIds.join(','),
   lcFilterValues.search,
+  lcsPage,
+  lcsPageSize,
+  lcsRefreshKey,
 ]);
 
  // Fetch mapped LCs when supervisor is selected (or when logged-in user is supervisor)
@@ -629,25 +658,24 @@ useEffect(() => {
       setIsLoadingParticipants(true);
       // Get programId from environment variable
       // @ts-ignore - process.env is injected by webpack DefinePlugin on web, available in React Native
-      const programId = process.env.GLOBAL_LC_PROGRAM_ID;
-      
-      if (!programId) {
-        console.error('GLOBAL_LC_PROGRAM_ID is not defined in environment variables');
+      if (!getGlobalProgramId()) {
         setParticipants([]);
+        setParticipantsTotal(0);
         return;
       }
-      
-      // Get province and site from participant filter values
-      const province = participantFilterValues.filterByProvince;
-      const site = participantFilterValues.site;
+
+      if (!participantScopeReady) {
+        // province/site not resolved yet; the effect re-runs once they are
+        return;
+      }
+
       const search = participantFilterValues.search;
-      
-      const response = await getParticipants(programId, {
-        excludeMapped: true,
+
+      const response = await getUnassignedParticipants({
         page: participantsPage,
         limit: participantsPageSize,
-        province: province && province !== 'all-provinces' && province !== 'all-Provinces' ? province : undefined,
-        site: site && site !== 'all-sites' ? site : undefined,
+        provinceIds: participantProvinceIds,
+        siteIds: participantSiteIds,
         search: search && String(search).trim() ? String(search).trim() : undefined,
       });
 
@@ -694,13 +722,16 @@ useEffect(() => {
   };
 
   fetchParticipants();
+// ids are tracked via their joined keys so a new array identity doesn't refetch
+// eslint-disable-next-line react-hooks/exhaustive-deps
 }, [
   activeTab,
   selectedLcId,
   participantsPage,
   participantsPageSize,
-  participantFilterValues.filterByProvince,
-  participantFilterValues.site,
+  participantScopeReady,
+  participantProvinceIds.join(','),
+  participantSiteIds.join(','),
   participantFilterValues.search,
   participantsRefreshKey,
 ]);
@@ -974,6 +1005,8 @@ return (
       )}
     />
 
+    <MissingProgramIdBanner />
+
     {activeTab === 'PARTICIPANT_REASSIGN' && <ParticipantReassign />}
 
     {activeTab === 'LC_TO_SUPERVISOR' && (
@@ -1007,6 +1040,16 @@ return (
               onAssign={handleAssignLCs}
               isLoading={isLoadingLCs}
               lcList={getAvailableLCs()}
+              paginationConfig={{
+                page: lcsPage,
+                pageSize: lcsPageSize,
+                total: lcsTotal,
+                onPageChange: setLcsPage,
+                onPageSizeChange: (size: number) => {
+                  setLcsPage(1);
+                  setLcsPageSize(size);
+                },
+              }}
             />
 
             {/* List of LCs Mapped to Supervisor from API */}
@@ -1104,7 +1147,6 @@ return (
               filterOptions={AssignParticipantFilterOptions}
               onChange={(values) => setParticipantFilterValues(values)}
               selectedValues={{ ...participantFilterValues, selectedLc }}
-              initialFilterValue={isSupervisor && supervisorOwnProvinceId ? { filterByProvince: supervisorOwnProvinceId } : undefined}
               showLcList={true}
               isParticipantList={true}
               isLoading={isLoadingParticipants}

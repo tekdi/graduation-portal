@@ -309,6 +309,11 @@ const UserAvatarCard = ({
                 </Text>
               </HStack>
             )}
+            {lc.provinceSite && (
+              <Text {...(AssignUsersStyles.provinceName as TextProps)} fontSize="$xs">
+                {lc.provinceSite}
+              </Text>
+            )}
           </VStack>
         </HStack>
       ),

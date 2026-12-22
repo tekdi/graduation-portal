@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { getWorkProvinceIds } from '../../utils/workScope';
+import { getWorkProvinceIds, getWorkSiteIds } from '../../utils/workScope';
 import { VStack, HStack, Button, Text, Box, Pressable, Card, Modal, useAlert, ButtonIcon, ButtonText, Input, InputField } from '@ui';
 import { Platform } from 'react-native';
 import { LucideIcon } from '@ui/index';
@@ -7,8 +7,10 @@ import { useLanguage } from '@contexts/LanguageContext';
 import { useUserManagementFilters, mapStatusLabelToAPI, PAGE_SIZE_OPTIONS } from '@constants/USER_MANAGEMENT';
 import FilterButton from '@components/Filter';
 import TitleHeader from '@components/TitleHeader';
+import MissingProgramIdBanner from '@components/MissingProgramIdBanner';
 // import { titleHeaderStyles } from '@components/TitleHeader/Styles';
 import DataTable from '@components/DataTable';
+import type { SortConfig } from '@app-types/components';
 import { getUsersColumns } from './UsersTableConfig';
 import { AdminUserManagementData } from '@app-types/Users';
 import { TYPOGRAPHY } from '@constants/TYPOGRAPHY';
@@ -17,7 +19,7 @@ import { styles } from './Styles';
 import { CreateUserForm } from './CreateUserForm';
 import { UserProfileModal } from './UserProfileModal';
 import { deactivateUser, getUsersList, resetPassword } from '../../services/usersService';
-import { getParticipants, getMappedLCsForSupervisor } from '../../services/assignUsersService';
+import { getParticipants, listSupervisorEntities } from '../../services/assignUsersService';
 import { useAuth, useIsTenantAdmin } from '../../contexts/AuthContext';
 import type { 
   // UserSearchParams,
@@ -58,11 +60,13 @@ const buildDetailsForUserAndProgramRow = (
   }
 
   if (roleTitle === 'user') {
-    if (programRow?.status === 'IN_PROGRESS') {
-      const pct = programRow?.metaInformation?.idpProgress?.completionPercentage || 0;
-      if (typeof pct === 'number' && !Number.isNaN(pct)) {
-        return { type: 'progress', value: Math.round(Math.min(100, Math.max(0, pct))) };
-      }
+    // listentities rows carry programDetails.idpProgress; programUsers/search rows carry metaInformation
+    const idpProgress =
+      programRow?.programDetails?.idpProgress ??
+      (programRow?.status === 'IN_PROGRESS' ? programRow?.metaInformation?.idpProgress : undefined);
+    const pct = idpProgress?.completionPercentage || 0;
+    if (typeof pct === 'number' && !Number.isNaN(pct)) {
+      return { type: 'progress', value: Math.round(Math.min(100, Math.max(0, pct))) };
     }
     return { type: 'progress', value: 0 };
   }
@@ -120,20 +124,26 @@ const UserManagementScreen = () => {
     () => (isTenantAdmin ? getWorkProvinceIds(currentUser) : []),
     [isTenantAdmin, currentUser],
   );
+  const tenantAdminSiteIds = useMemo(
+    () => (isTenantAdmin ? getWorkSiteIds(currentUser) : []),
+    [isTenantAdmin, currentUser],
+  );
+  // First province of the supervisor's work_provinces is preselected (not locked unless it is the only one)
   const tenantAdminOwnProvinceId = tenantAdminProvinceIds[0] || '';
+  const tenantAdminInitialFilters = useMemo(
+    () => (tenantAdminOwnProvinceId ? { province: tenantAdminOwnProvinceId } : undefined),
+    [tenantAdminOwnProvinceId],
+  );
   const shouldLockProvince = isTenantAdmin && tenantAdminProvinceIds.length === 1;
 
   // API state management
-  // For tenant_admin, default the role filter to "org_admin" (Coach) instead of "All Roles",
-  // and preselect their own province when one is set.
-  const [filters, setFilters] = useState<Record<string, any>>(() =>
-    isTenantAdmin
-      ? { role: 'org_admin', ...(tenantAdminOwnProvinceId ? { province: tenantAdminOwnProvinceId } : {}) }
-      : {}
-  );
+  // For tenant_admin only the first work province is preselected; no role/site default.
+  const [filters, setFilters] = useState<Record<string, any>>(() => tenantAdminInitialFilters || {});
+  // Server-side sort for account/search; defaults to name ASC
+  const [sort, setSort] = useState<SortConfig>({ sortBy: 'name', order: 'ASC' });
 
   // Use custom hook for filter management - handles all API calls for roles, provinces
-  const { filters: filterOptions, roles } = useUserManagementFilters(filters, shouldLockProvince, tenantAdminProvinceIds);
+  const { filters: filterOptions, roles } = useUserManagementFilters(filters, shouldLockProvince, tenantAdminProvinceIds, tenantAdminSiteIds);
   // const [displayUsers, setDisplayUsers] = useState<AdminUserManagementData[]>([]);
   const [users, setUsers] = useState<AdminUserManagementData[]>([]);
   /** Program-user search rows keyed by user id; applied async after the main user list loads. */
@@ -333,29 +343,44 @@ const closeProfileModal = useCallback(() => {
 
         let usersData: any[];
         let apiTotalCount: number;
+        // tenant_admin: program rows come with the list itself
+        let entityRows: any[] = [];
 
-        if (isTenantAdmin && filters.role === 'org_admin') {
-          // tenant_admin: scope the Coach (org_admin) list to LCs assigned directly to them,
-          // instead of the tenant-wide account/search flow.
+        if (isTenantAdmin) {
+          // tenant_admin: list only the entities mapped to the logged-in supervisor
+          // (programUsers/listentities) instead of the tenant-wide account/search flow.
           const supervisorUserId = String(currentUser?.id || (currentUser as any)?._id || '');
           const entitiesResponse = supervisorUserId && programId
-            ? await getMappedLCsForSupervisor({
+            ? await listSupervisorEntities({
               userId: supervisorUserId,
               programId,
-              type: 'org_admin',
               page: currentPage,
               limit: (pageSize as number) || PAGE_SIZE_OPTIONS[1],
               search: filters.search || '',
+              type: filters.role && filters.role !== 'all-roles' ? filters.role : undefined,
+              // province: filters.province && filters.province !== 'all-provinces' ? filters.province : undefined,
+              // site: filters.site && filters.site !== 'all-sites' ? filters.site : undefined,
+              sort_by: sort.sortBy,
+              order: sort.order,
             })
             : { result: { data: [], count: 0 } };
 
           const entities = entitiesResponse.result?.data || [];
+          entityRows = entities;
           usersData = entities.map((entity: any) => ({
             ...entity.userDetails,
             id: entity.userDetails?.id ?? entity.userId,
             entityStatus: entity.status,
+            // listentities returns role titles only; columns read the account/search shape
+            user_organizations: [
+              {
+                roles: (entity.userDetails?.roles || []).map((title: string) => ({
+                  role: { title, label: roles.find((r: Role) => r.title === title)?.label },
+                })),
+              },
+            ],
           }));
-          apiTotalCount = entitiesResponse.result?.total ?? entitiesResponse.result?.count ?? usersData.length;
+          apiTotalCount = entitiesResponse?.total ?? entitiesResponse?.count ?? usersData.length;
         } else {
           // Determine type parameter based on role filter
           // When "All Roles" is selected, use all role titles from API
@@ -380,6 +405,8 @@ const closeProfileModal = useCallback(() => {
             type: apiType,
             page: currentPage,
             limit: pageSize,
+            sort_by: sort.sortBy,
+            order: sort.order,
           };
 
           // Add search parameter if present
@@ -416,14 +443,14 @@ const closeProfileModal = useCallback(() => {
           apiTotalCount = response.result?.count ?? usersData.length;
         }
 
-        setProgramParticipantByUserId({});
+        setProgramParticipantByUserId(programParticipantsArrayToMap(entityRows));
         //setDisplayUsers(usersData);
         setUsers(usersData);
         setTotalCount(apiTotalCount);
 
         const userIds = usersData.map((u: any) => u.id).filter((id: any) => id != null && id !== '');
 
-        if (programId && userIds.length > 0 && pageSize) {
+        if (!isTenantAdmin && programId && userIds.length > 0 && pageSize) {
           void (async () => {
             try {
               const participantsResponse = await getParticipants(programId, {
@@ -452,7 +479,7 @@ const closeProfileModal = useCallback(() => {
       fetchUsers();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, roles.length, currentPage, pageSize, refetchKey, isTenantAdmin, currentUser?.id]); // Depend on filters, roles, currentPage, and pageSize
+  }, [filters, roles.length, currentPage, pageSize, refetchKey, isTenantAdmin, currentUser?.id, sort]); // Depend on filters, roles, currentPage, and pageSize
 
   // Handle filter changes
   const handleFilterChange = useCallback((newFilters: Record<string, any>) => {
@@ -475,6 +502,11 @@ const closeProfileModal = useCallback(() => {
       return newFilters;
     });
     setCurrentPage(1); // Reset to first page when filters change
+  }, []);
+
+  const handleSortChange = useCallback((next: SortConfig) => {
+    setSort(next);
+    setCurrentPage(1);
   }, []);
 
   // Handle page change
@@ -589,14 +621,12 @@ const closeProfileModal = useCallback(() => {
         }
       />
 
+      <MissingProgramIdBanner />
+
       <FilterButton
         data={filterOptions}
         onFilterChange={handleFilterChange}
-        initialValue={
-          isTenantAdmin
-            ? { role: 'org_admin', ...(tenantAdminOwnProvinceId ? { province: tenantAdminOwnProvinceId } : {}) }
-            : undefined
-        }
+        initialValue={tenantAdminInitialFilters}
       />
 
       {/* Table Header with Title, Count, and Export Button */}
@@ -653,6 +683,8 @@ const closeProfileModal = useCallback(() => {
             }}
             onPageChange={handlePageChange}
             onPageSizeChange={handlePageSizeChange}
+            sort={sort}
+            onSortChange={handleSortChange}
             emptyMessage="admin.users.noUsersFound"
             loadingMessage="admin.users.loadingUsers"
             _css={{

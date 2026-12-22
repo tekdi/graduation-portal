@@ -9,6 +9,9 @@ import axios from 'axios';
 import api, { getToken } from './api';
 import { API_ENDPOINTS } from './apiEndpoints';
 import { BRAC_UTILITY_ENDPOINTS } from './bracUtilityEndpoints';
+import { getProvincesList, getAllSites } from './usersService';
+import { formatWorkScope } from '../utils/workScope';
+import { getGlobalProgramId } from '../utils/programId';
 
 // Type declaration for process.env (injected by webpack DefinePlugin on web, available in React Native)
 declare const process: {
@@ -25,15 +28,18 @@ declare const process: {
  * @returns A promise resolving to the supervisors response from the API
  */
 export const getSupervisorsByProvince = async (
-  params?: { provinceId?: string; page?: number; limit?: number, search?:string }
+  params?: { provinceId?: string; siteIds?: string[]; page?: number; limit?: number, search?:string }
 ): Promise<UserSearchResponse> => {
   try {
-    const { provinceId, page = 1, limit = 100, search = "" } = params || {};
+    const { provinceId, siteIds, page = 1, limit = 100, search = "" } = params || {};
     
     // Build query string
     const queryParams = new URLSearchParams({
       tenant_code: 'brac', // Hardcoded tenant code for browser compatibility
       type: 'tenant_admin',
+      status: 'ACTIVE', // only active supervisors can be chosen
+      sort_by: 'name',
+      order: 'ASC',
       search,
       page: page.toString(),
       limit: limit.toString(),
@@ -43,10 +49,16 @@ export const getSupervisorsByProvince = async (
     
     // Build request body - province goes in meta.province (only if province is provided)
     const requestBody: any = {};
+    const meta: any = {};
     if (provinceId && provinceId !== 'all-provinces' && provinceId !== 'all-Provinces') {
-      requestBody.meta = {
-        province: provinceId,
-    };
+      // Supervisors are matched on the provinces they work in (array)
+      meta.work_provinces = [provinceId];
+    }
+    if (siteIds && siteIds.length > 0) {
+      meta.work_sites = siteIds;
+    }
+    if (Object.keys(meta).length > 0) {
+      requestBody.meta = meta;
     }
     
     // POST request to fetch supervisors
@@ -58,57 +70,105 @@ export const getSupervisorsByProvince = async (
   }
 };
 
-/**
- * Get coaches (org_admin) list for a program
- * Fetches coaches that can be assigned to supervisors
- * 
- * @param programId - Program ID (e.g., "6952469bd9f179bdf8abe717")
- * @param params - Optional parameters (excludeMapped, limit, province, site, search)
- * @returns A promise resolving to the coaches response from the API
- */
-export const getLinkageChampions = async (
-  programId: string,
-  params?: { excludeMapped?: boolean; limit?: number; province?: string; site?: string; search?: string }
-): Promise<UserSearchResponse> => {
-  try {
-    const { excludeMapped = true, limit = 100, province, site, search } = params || {};
-    
-    // Build query string
-    const queryParams = new URLSearchParams({
-      programId: programId,
-      excludeMapped: excludeMapped.toString(),
-      limit: limit.toString(),
-      type: 'org_admin',
-    });
-
-    // Add optional search parameter (name/email)
-    if (search && search.trim()) {
-      queryParams.append('search', search.trim());
-    }
-
-    const endpoint = `${API_ENDPOINTS.PROGRAM_USERS_SEARCH}?${queryParams.toString()}`;
-    
-    // Build request body - site goes in meta.site (province removed from Step 2)
-    const requestBody: any = {};
-    const meta: any = {};
-    
-    if (site && site !== 'all-sites') {
-      meta.site = site; // Site ID
-    }
-    
-    // Add meta to requestBody if it has at least one property
-    if (Object.keys(meta).length > 0) {
-      requestBody.meta = meta;
-    }
-    
-    // POST request to fetch coaches
-    const response = await api.post<UserSearchResponse>(endpoint, requestBody);
-    return response.data;
-  } catch (error: any) {
-    // Error is already handled by axios interceptor
-    throw error;
+let workScopeLookupPromise: Promise<{ provinces: any[]; sites: any[] }> | null = null;
+const getWorkScopeLookup = () => {
+  if (!workScopeLookupPromise) {
+    workScopeLookupPromise = Promise.all([getProvincesList(), getAllSites()])
+      .then(([provinces, sites]) => ({ provinces, sites }))
+      .catch(() => {
+        workScopeLookupPromise = null; // retry next time
+        return { provinces: [], sites: [] };
+      });
   }
+  return workScopeLookupPromise;
 };
+
+/**
+ * Active supervisors as options for a PaginatedSelect. `secondaryText` carries the supervisor's
+ * work provinces and sites ("Province 1: Site1, Site2   Province 2: Site 3, Site 4").
+ */
+export const getSupervisorOptions = async (params?: {
+  provinceId?: string;
+  siteIds?: string[];
+  page?: number;
+  limit?: number;
+  search?: string;
+}): Promise<{ data: any[]; total: number }> => {
+  const [response, lookup] = await Promise.all([getSupervisorsByProvince(params), getWorkScopeLookup()]);
+  const data = response.result?.data || [];
+  return {
+    data: data.map((s: any) => ({
+      label: s.name || s.full_name || s.email || 'Unknown',
+      value: String(s.id || s._id || s.email || ''),
+      ...s,
+      secondaryText: formatWorkScope(s, lookup.provinces, lookup.sites) || undefined,
+    })),
+    total: (response.result as any)?.total ?? (response.result as any)?.count ?? data.length,
+  };
+};
+
+/**
+ * List program users of the given role(s) that are not yet assigned, scoped by work province / site.
+ * POST programUsers/unassigned?page=&limit=&search=
+ * body: { programId, sortOrder, filters: { type, work_provinces, work_sites } }
+ *
+ * @param params.type - role titles to list (e.g. ['org_admin'] for coaches, ['user'] for participants)
+ */
+export const getUnassignedUsers = async (params: {
+  type: string;
+  page?: number;
+  limit?: number;
+  search?: string;
+  provinceIds?: string[];
+  siteIds?: string[];
+  sortOrder?: 'asc' | 'desc';
+}): Promise<UserSearchResponse> => {
+  const { type, page = 1, limit = 20, search, provinceIds = [], siteIds = [], sortOrder = 'asc' } = params;
+
+  const queryParams = new URLSearchParams({
+    page: page.toString(),
+    limit: limit.toString(),
+  });
+  if (search && search.trim()) {
+    queryParams.append('search', search.trim());
+  }
+
+  const filters: Record<string, any> = { type : [type] };
+  if (provinceIds.length > 0) {
+    filters[type === 'org_admin' ? 'work_provinces' : 'province'] = provinceIds;
+  }
+  if (siteIds.length > 0) {
+    filters[type === 'org_admin' ? 'work_sites' : 'site'] = siteIds;
+  }
+
+  const response = await api.post<UserSearchResponse>(
+    `${API_ENDPOINTS.LIST_UNASSINED_BY_TYPE}?${queryParams.toString()}`,
+    {
+      programId: getGlobalProgramId(),
+      sortOrder,
+      filters,
+    },
+  );
+  return response.data;
+};
+
+/** Coaches (org_admin) that can still be assigned to a supervisor. */
+export const getLinkageChampions = (params: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  provinceIds?: string[];
+  siteIds?: string[];
+}): Promise<UserSearchResponse> => getUnassignedUsers({ ...params, type: 'org_admin' });
+
+/** Participants (user) that can still be assigned to a coach. */
+export const getUnassignedParticipants = (params: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  provinceIds?: string[];
+  siteIds?: string[];
+}): Promise<UserSearchResponse> => getUnassignedUsers({ ...params, type: 'user' });
 
 /**
  * Get participants (user type) list for a program
@@ -196,6 +256,10 @@ export const getParticipants = async (
   }
 };
 
+/** programUsers/entities `level`: 0 = a supervisor's org_admins (coaches), 1 = the users under those coaches. */
+const levelForType = (type?: string): number | undefined =>
+  type === 'org_admin' ? 0 : type === 'user' ? 1 : undefined;
+
 /**
  * Get mapped LCs for a supervisor
  * Fetches the list of Coaches assigned to a specific supervisor
@@ -214,17 +278,20 @@ export const getMappedLCsForSupervisor = async (params: {
   try {
     const { userId, programId, type = 'org_admin', page = 1, limit = 5, search = '' } = params;
     
-    // Build query string
+    // Build query string (userId in the query)
     const queryParams = new URLSearchParams({
-      userId: userId,
-      type: type,
+      userId,
+      type,
       page: page.toString(),
       limit: limit.toString(),
       search: search,
       programId: programId,
     });
+    // A supervisor's coaches are level 0
+    const level = levelForType(type);
+    if (level !== undefined) queryParams.append('level', String(level));
 
-    const endpoint = `${API_ENDPOINTS.PARTICIPANTS_LIST}?${queryParams.toString()}`;
+    const endpoint = `${API_ENDPOINTS.PROGRAM_USER_ENTITIES}?${queryParams.toString()}`;
     
     // GET request to fetch mapped LCs
     const response = await api.get<any>(endpoint);
@@ -233,6 +300,43 @@ export const getMappedLCsForSupervisor = async (params: {
     // Error is already handled by axios interceptor
     throw error;
   }
+};
+
+/**
+ * List entities (coaches / participants) under a logged-in supervisor via programUsers/entities/{userId}.
+ * `type` is translated to `level` (org_admin = 0, user = 1); `province` and `site` are only sent when provided.
+ */
+export const listSupervisorEntities = async (params: {
+  userId: string;
+  programId: string;
+  page?: number;
+  limit?: number;
+  search?: string;
+  type?: string;
+  province?: string;
+  site?: string;
+  sort_by?: string;
+  order?: 'ASC' | 'DESC';
+}): Promise<any> => {
+  const { userId, programId, page = 1, limit = 10, search = '', type, province, site, sort_by, order } = params;
+  const queryParams = new URLSearchParams({
+    userId,
+    page: page.toString(),
+    limit: limit.toString(),
+    search,
+    programId,
+  });
+  // Role filter -> `type` (role title) and `level` (org_admin = 0, user = 1); no filter = everyone under the supervisor
+  if (type) queryParams.append('type', type);
+  const level = levelForType(type);
+  if (level !== undefined) queryParams.append('level', String(level));
+  if (province) queryParams.append('province', province);
+  if (site) queryParams.append('site', site);
+  if (sort_by) queryParams.append('sort_by', sort_by);
+  if (order) queryParams.append('order', order);
+  const response = await api.get<any>(`${API_ENDPOINTS.PROGRAM_USER_ENTITIES}?${queryParams.toString()}`);
+  //console.log('listSupervisorEntities response:', response);
+  return response.data;
 };
 
 /**
@@ -401,10 +505,10 @@ export const getMappedParticipantsForLC = async (params: {
   try {
     const { userId, programId, type = 'user', page = 1, limit = 100, search = '', status } = params;
     
-    // Build query string
+    // Build query string (userId in the query). A coach (org_admin) gets their users, so no level.
     const queryParams = new URLSearchParams({
-      userId: userId,
-      type: type,
+      userId,
+      type,
       page: page.toString(),
       limit: limit.toString(),
       search: search,
@@ -412,7 +516,7 @@ export const getMappedParticipantsForLC = async (params: {
     });
     if (status) queryParams.append('status', status);
 
-    const endpoint = `${API_ENDPOINTS.PARTICIPANTS_LIST}?${queryParams.toString()}`;
+    const endpoint = `${API_ENDPOINTS.PROGRAM_USER_ENTITIES}?${queryParams.toString()}`;
     
     // GET request to fetch mapped participants
     const response = await api.get<any>(endpoint);
@@ -430,50 +534,54 @@ export interface ReassignParticipantsResult {
   succeeded: number;
   failed: number;
   pending: number;
-  participants: { participantId: string; status: 'INITIATED' | 'SUCCESS' | 'FAILED'; error?: string | null }[];
+  users: { userId: string; status: 'INITIATED' | 'SUCCESS' | 'FAILED'; error?: string | null }[];
 }
 
+/** One API call: move `users` from the coach `originalId` to the coach `targetId`. */
+const startReassignment = async (body: {
+  originalId: string;
+  targetId: string;
+  reason?: string;
+  users: string[];
+}): Promise<ReassignParticipantsResult> => {
+  const url = BRAC_UTILITY_ENDPOINTS.REASSIGN_PARTICIPANTS();
+  const token = await getToken();
+  // brac-utility-service is called directly (not through the interface service / gateway)
+  try {
+    const response = await axios.post<any>(url, body, {
+      timeout: 60000,
+      headers: { 'Content-Type': 'application/json', ...(token ? { 'x-auth-token': token } : {}) },
+    });
+    return response.data?.result;
+  } catch (err: any) {
+    throw new Error(err?.response?.data?.message || err?.message || 'REASSIGNMENT_FAILED');
+  }
+};
+
 /**
- * Move participants from their current LC (coach) to another one.
- * ONE request for the whole selection; each participant carries its own sourceLcId.
- * Resolves with the batch result (also for partial success). When nobody could be moved the API answers 409 and
- * this throws an Error('REASSIGNMENT_FAILED') whose `data.result` holds the same summary.
+ * Start moving participants from their current LC (coach) to another one. The API takes one original coach per
+ * request, so the selection is grouped by coach and sent group by group. The API answers as soon as a batch is
+ * queued; the moves themselves happen in the background.
+ * Resolves with the ids that were queued and the ones whose request was rejected.
  */
 export const reassignParticipants = async (payload: {
   targetLcId: string;
   reason?: string;
   participants: { participantId: string; sourceLcId: string }[];
-}): Promise<ReassignParticipantsResult> => {
-  const sources = new Set(payload.participants.map((p) => p.sourceLcId));
-  const common = sources.size === 1 ? [...sources][0] : undefined;
-  const url = BRAC_UTILITY_ENDPOINTS.REASSIGN_PARTICIPANTS();
-  const token = await getToken();
-  // brac-utility-service is called directly (not through the interface service / gateway)
-  let response;
-  try {
-    response = await axios.post<any>(url, {
-    ...(common ? { sourceLcId: common } : {}),
-    targetLcId: payload.targetLcId,
-    reason: payload.reason,
-    participants: payload.participants.map((p) => (common ? { participantId: p.participantId } : p)),
-  }, {
-      timeout: 60000,
-      headers: { 'Content-Type': 'application/json', ...(token ? { 'x-auth-token': token } : {}) },
-    });
-  } catch (err: any) {
-    // keep the same error shape as the shared api client: `data` is the raw response body
-    const body = err?.response?.data;
-    throw Object.assign(new Error(body?.message || err?.message || 'REASSIGNMENT_FAILED'), { data: body, status: err?.response?.status });
-  }
-  const result: ReassignParticipantsResult = response.data?.result;
-  if (result?.status !== 'processing') return result;
+}): Promise<{ started: string[]; failed: { participantId: string; error: string }[] }> => {
+  const bySource = new Map<string, string[]>();
+  payload.participants.forEach((p) => bySource.set(p.sourceLcId, [...(bySource.get(p.sourceLcId) || []), p.participantId]));
 
-  // 202: still processing in the background; do not report unfinished rows as moved
-  const participants = result.participants.map((p) =>
-    p.status === 'INITIATED' ? { ...p, status: 'FAILED' as const, error: 'Reassignment is still processing' } : p
-  );
-  const succeeded = participants.filter((p) => p.status === 'SUCCESS').length;
-  const summary = { ...result, participants, succeeded, failed: participants.length - succeeded, pending: 0 };
-  if (succeeded === 0) throw Object.assign(new Error('REASSIGNMENT_FAILED'), { data: { result: summary } });
-  return summary;
+  const started: string[] = [];
+  const failed: { participantId: string; error: string }[] = [];
+  for (const [originalId, users] of bySource) {
+    try {
+      await startReassignment({ originalId, targetId: payload.targetLcId, reason: payload.reason, users });
+      started.push(...users);
+    } catch (e: any) {
+      // one coach's request failing must not hide what was started for the others
+      failed.push(...users.map((participantId) => ({ participantId, error: e.message })));
+    }
+  }
+  return { started, failed };
 };

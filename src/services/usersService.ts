@@ -32,6 +32,8 @@ export const getUsersList = async (params: UserSearchParams): Promise<UserSearch
       status,
       province,
       site,
+      sort_by,
+      order,
     } = params;
 
     // Build query string
@@ -53,6 +55,12 @@ export const getUsersList = async (params: UserSearchParams): Promise<UserSearch
     }
     if (status) {
       queryParams.append('status', status);
+    }
+    if (sort_by) {
+      queryParams.append('sort_by', sort_by);
+    }
+    if (order) {
+      queryParams.append('order', order);
     }
 
     const endpoint = `${API_ENDPOINTS.USERS_LIST}?${queryParams.toString()}`;

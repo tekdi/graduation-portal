@@ -14,6 +14,7 @@ import DataTable from '@components/DataTable';
 import { useLanguage } from '@contexts/LanguageContext';
 import { useIsTenantAdmin, useAuth } from '@contexts/AuthContext';
 import { getWorkProvinceIds } from '../../utils/workScope';
+import MissingProgramIdBanner from '@components/MissingProgramIdBanner';
 import { useParticipantFilterOptions } from '@constants/ASSIGN_USERS_FILTERS';
 import { getReviewRequestsColumns } from './ReviewRequestsTableConfig';
 import { ReviewRequestsStyles as styles } from './Styles';
@@ -238,6 +239,8 @@ const ReviewRequestsScreen = (): React.JSX.Element => {
           </HStack>
         }
       />
+
+      <MissingProgramIdBanner />
 
       <FilterButton data={filterOptions} showClearButton={showClearButton} onFilterChange={handleFilterChange} _container={styles.filterContainer} />
 

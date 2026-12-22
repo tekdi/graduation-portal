@@ -16,7 +16,10 @@ export const API_ENDPOINTS = {
   // Used by syncService to push offline form edits back to the server.
   // Pattern: POST /api/survey/v1/observationSubmissions/update/{observationId}?entityId={entityId}
   UPDATE_OBSERVATION_SUBMISSION: `${prefix}/survey/v1/observationSubmissions/update`,
-  PARTICIPANTS_LIST: `${prefix}/project/v1/programUsers/entities`,
+  // Entities under a user (userId in the query): tenant_admin -> their org_admins (level=0) and the users under them (level=1); org_admin -> their users
+  PROGRAM_USER_ENTITIES: `${prefix}/project/v1/programUsers/entities`,
+  // Single entity: append /{userId}?programId=
+  PROGRAM_USER_ENTITY: `${prefix}/project/v1/programUsers/entity`,
   PARTICIPANTS_SUB_ENTITY_LIST: `${prefix}/entity-management/v1/entities/subEntityList`,
   ENTITY_DETAILS: `${prefix}/entity-management/v1/entities/details`,
   PROJECT_CATEGORIES_LIST: `${prefix}/project/v1/library/categories/list?parentId=null&keywords=idp&getChildren=true`,
@@ -76,4 +79,7 @@ export const API_ENDPOINTS = {
   SESSION_ENROLLED_MENTEES: (sessionId: string | number) => `${prefix}/mentoring/v1/sessions/enrolledMentees/${sessionId}`,
   SESSION_MENTEES_SESSIONS: `${prefix}/mentoring/v1/mentees/sessions`,
   SESSION_DETAILS: (sessionId: string) => `${prefix}/mentoring/v1/sessions/details/${sessionId}`,
+
+  // Assign Users Service endpoints
+  LIST_UNASSINED_BY_TYPE: `${prefix}/project/v1/programUsers/unassigned`,
 };

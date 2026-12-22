@@ -6,7 +6,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { getProvincesList, getSitesByProvince } from '../services/usersService';
-import { getSupervisorsByProvince } from '../services/assignUsersService';
+import { getSupervisorOptions } from '../services/assignUsersService';
 import type { FilterConfig, PaginatedSelectFetchParams, PaginatedSelectFetchResult } from './USER_MANAGEMENT';
 import type { ProvinceEntity, AdminUserManagementData, SiteEntity } from '@app-types/Users';
 
@@ -59,7 +59,7 @@ export const useSupervisorFilterOptions = (
   const supervisorFetchFn = useCallback(
     async ({ page, limit, search }: PaginatedSelectFetchParams): Promise<PaginatedSelectFetchResult> => {
       const selectedProvince = filters.filterByProvince;
-      const response = await getSupervisorsByProvince({
+      return getSupervisorOptions({
         provinceId:
           selectedProvince &&
           selectedProvince !== 'all-provinces' &&
@@ -68,21 +68,8 @@ export const useSupervisorFilterOptions = (
             : undefined,
         page,
         limit,
-        search
+        search,
       });
-      const data = response.result?.data || [];
-      return {
-        data: data.map((s: any) => ({
-          label: s.name || s.full_name || s.email || 'Unknown',
-          value: String(s.id || s._id || s.email || ''),
-          // Spread raw fields so the screen can access province/site info on selection
-          ...s,
-        })),
-        total:
-          response.result?.total ??
-          response.result?.count ??
-          data.length,
-      };
     },
     // Regenerate when province changes so the new fetch closes over the new province value
     [filters.filterByProvince],
@@ -303,3 +290,155 @@ export const useParticipantFilterOptions = (
 };
 
 // NOTE: Participant filters are now provided by `useParticipantFilterOptions`.
+
+/**
+ * Province + Site filters scoped to a user's work scope (a supervisor's, or a coach's).
+ *
+ * - Province options: "All Provinces" + the scope's provinces (all provinces when the scope has none).
+ *   "All Provinces" = every province in the scope (no province filter when the scope is unrestricted).
+ * - Site options: "All Sites" + the sites of the selected province (or, under "All Provinces", the
+ *   scope's sites), narrowed to the scope's sites when any fall in that province.
+ *   "All Sites" = every in-scope site of the selection (no site filter when the scope is unrestricted).
+ * - The first option ("All ...") is the default. The Select shows its first option when no value is
+ *   set, so the effective values are derived here rather than stored in state; changing the province
+ *   resets the site (`resetOnChange`).
+ *
+ * `ready` is false while the lists are loading, so callers can hold their fetch until the effective
+ * province/site are known (avoids a request with a stale site).
+ */
+export const ALL_PROVINCES = 'all-provinces';
+export const ALL_SITES = 'all-sites';
+
+export const useScopedProvinceSiteFilters = (
+  values: Record<string, any>,
+  scopeProvinceIds: string[],
+  scopeSiteIds: string[],
+  enabled = true,
+): {
+  filters: ReadonlyArray<FilterConfig>;
+  /** Province ids to send as work_provinces ([] = no province restriction). */
+  provinceIds: string[];
+  /** Site ids to send as work_sites ([] = no site restriction). */
+  siteIds: string[];
+  ready: boolean;
+} => {
+  const [provinces, setProvinces] = useState<ProvinceEntity[]>([]);
+  const [provincesLoaded, setProvincesLoaded] = useState(false);
+  const [sites, setSites] = useState<SiteEntity[]>([]);
+  const [sitesLoadedFor, setSitesLoadedFor] = useState('');
+
+  const scopeProvinceKey = scopeProvinceIds.join(',');
+  const scopeSiteKey = scopeSiteIds.join(',');
+
+  useEffect(() => {
+    if (!enabled) {
+      setProvinces([]);
+      setProvincesLoaded(false);
+      return;
+    }
+    let cancelled = false;
+    setProvincesLoaded(false);
+    getProvincesList()
+      .then((all) => {
+        if (cancelled) return;
+        const scoped = scopeProvinceIds.length > 0
+          ? all.filter((p: ProvinceEntity) => scopeProvinceIds.includes(String(p._id)))
+          : all;
+        setProvinces(scoped);
+        setProvincesLoaded(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setProvinces([]);
+        setProvincesLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, scopeProvinceKey]);
+
+  const selectedProvince = provinces.find((p) => String(p._id) === String(values.province));
+  const provinceKey = selectedProvince ? String(selectedProvince._id) : ALL_PROVINCES;
+
+  useEffect(() => {
+    if (!enabled || !provincesLoaded) {
+      setSites([]);
+      setSitesLoadedFor('');
+      return;
+    }
+    let cancelled = false;
+    setSites([]);
+    setSitesLoadedFor('');
+    getSitesByProvince({
+      provinceId: provinceKey === ALL_PROVINCES ? undefined : provinceKey,
+      page: 1,
+      limit: 100,
+    })
+      .then((res) => {
+        if (cancelled) return;
+        const all: SiteEntity[] = res.result?.data || [];
+        const inScope = scopeSiteIds.length > 0
+          ? all.filter((s) => scopeSiteIds.includes(String(s._id)))
+          : all;
+        // Under "All Provinces" with no site scope the full site list is noise: only offer "All Sites"
+        const shown =
+          provinceKey === ALL_PROVINCES && scopeSiteIds.length === 0
+            ? []
+            : inScope.length > 0 ? inScope : all;
+        setSites(shown);
+        setSitesLoadedFor(provinceKey);
+      })
+      .catch((error) => {
+        console.error('Error fetching sites:', error);
+        if (cancelled) return;
+        setSites([]);
+        setSitesLoadedFor(provinceKey);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, provincesLoaded, provinceKey, scopeSiteKey]);
+
+  const selectedSite = sites.find((s) => String(s._id) === String(values.site));
+
+  const ready = enabled && provincesLoaded && sitesLoadedFor === provinceKey;
+
+  // All Provinces -> every scope province (none = unrestricted); otherwise just the selected one
+  const provinceIds = provinceKey === ALL_PROVINCES ? scopeProvinceIds : [provinceKey];
+  // Specific site -> it; All Sites -> the in-scope sites that were listed (none listed = unrestricted)
+  const siteIds = selectedSite
+    ? [String(selectedSite._id)]
+    : scopeSiteIds.length > 0
+      ? sites.map((s) => String(s._id))
+      : [];
+
+  const filters = useMemo(
+    () => [
+      {
+        nameKey: 'admin.filters.filterByProvince',
+        attr: 'province',
+        type: 'select' as const,
+        data: [
+          { labelKey: 'admin.filters.allProvinces', value: ALL_PROVINCES },
+          ...provinces.map((p: ProvinceEntity) => ({ label: p.name, value: p._id })),
+        ],
+        resetOnChange: ['site'],
+      },
+      {
+        nameKey: 'admin.filters.site',
+        attr: 'site',
+        type: 'select' as const,
+        placeholderKey: '',
+        data: [
+          { labelKey: 'admin.filters.allSites', value: ALL_SITES },
+          ...sites.map((s: SiteEntity) => ({ label: s.name, value: s._id })),
+        ],
+      },
+    ],
+    [provinces, sites],
+  );
+
+  return { filters, provinceIds, siteIds, ready };
+};

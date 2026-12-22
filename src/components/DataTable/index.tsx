@@ -4,12 +4,12 @@
  */
 
 import React, { useState, useEffect, useMemo, ReactNode } from 'react';
-import { Box, HStack, Text, Pressable, VStack, Card, Loader } from '@ui';
+import { Box, HStack, Text, Pressable, VStack, Card, Loader, LucideIcon } from '@ui';
 import { ScrollView } from 'react-native';
 import { theme } from '@config/theme';
 import { TYPOGRAPHY } from '@constants/TYPOGRAPHY';
 import { useLanguage } from '@contexts/LanguageContext';
-import { DataTableProps, ColumnDef } from '@app-types/components';
+import { DataTableProps, ColumnDef, SortConfig } from '@app-types/components';
 import { usePlatform } from '@utils/platform';
 import PaginationControls from './PaginationControls';
 import { styles } from './Styles';
@@ -24,6 +24,8 @@ interface TableHeaderProps<T> {
   _tableHeader?: any;
   _th?: any;
   _thText?: any;
+  sort?: SortConfig;
+  onSortChange?: (sort: SortConfig) => void;
 }
 
 interface TableRowProps<T> {
@@ -173,7 +175,7 @@ function prepareCardLayout<T>(
  * TableHeader Component
  * Pure presentational component that renders pre-computed column headers.
  */
-const TableHeader = <T,>({ columns, minWidth,_tableHeader,_th,_thText}: TableHeaderProps<T>) => {
+const TableHeader = <T,>({ columns, minWidth,_tableHeader,_th,_thText,sort,onSortChange}: TableHeaderProps<T>) => {
   const { t } = useLanguage();
   
   return (
@@ -200,9 +202,33 @@ const TableHeader = <T,>({ columns, minWidth,_tableHeader,_th,_thText}: TableHea
             }
           >
             {showLabel && (
-              <Text {...TYPOGRAPHY.label} color="$textForeground" {..._thText}>
-                {t(column.label)}
-              </Text>
+              <HStack alignItems="center" space="xs">
+                <Text {...TYPOGRAPHY.label} color="$textForeground" {..._thText}>
+                  {t(column.label)}
+                </Text>
+                {column.sortable && onSortChange && (
+                  <VStack>
+                    {(['ASC', 'DESC'] as const).map(order => {
+                      const active = sort?.sortBy === column.key && sort?.order === order;
+                      return (
+                        <Pressable
+                          key={order}
+                          onPress={() => onSortChange({ sortBy: column.key, order })}
+                          accessibilityLabel={`Sort ${t(column.label)} ${order === 'ASC' ? 'ascending' : 'descending'}`}
+                        >
+                          <Box opacity={active ? 1 : 0.4}>
+                            <LucideIcon
+                              name={order === 'ASC' ? 'ChevronUp' : 'ChevronDown'}
+                              size={14}
+                              color={active ? '$textForeground' : '$textMutedForeground'}
+                            />
+                          </Box>
+                        </Pressable>
+                      );
+                    })}
+                  </VStack>
+                )}
+              </HStack>
             )}
           </Box>
         );
@@ -421,6 +447,8 @@ const DataTable = <T,>({
   pagination,
   onPageChange,
   onPageSizeChange,
+  sort,
+  onSortChange,
   responsive = true,
   minWidth,
   _css,
@@ -572,7 +600,7 @@ const DataTable = <T,>({
   const tableContent = (
     <VStack {...styles.tableContentContainer} minWidth={minTableWidth}>
       {showHeader && (
-        <TableHeader columns={visibleDesktopColumns} minWidth={minTableWidth} {..._css?._header} />
+        <TableHeader columns={visibleDesktopColumns} minWidth={minTableWidth} sort={sort} onSortChange={onSortChange} {..._css?._header} />
       )}
       <Box>
         {renderDataContent((item, index) => (

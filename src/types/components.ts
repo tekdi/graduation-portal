@@ -71,6 +71,12 @@ export interface ColumnDef<T> {
   mobileConfig?: MobileConfig; // Mobile-specific layout and visibility configuration
   desktopConfig?: DesktopConfig; // Desktop-specific visibility configuration
   _th?:any;
+  sortable?: boolean; // Show asc/desc arrows in the header (server-side sorting via DataTable sort props)
+}
+
+export interface SortConfig {
+  sortBy: string;
+  order: 'ASC' | 'DESC';
 }
 
 export interface PaginationConfig {
@@ -100,6 +106,9 @@ export interface DataTableProps<T> {
   pagination?: PaginationConfig;
   onPageChange?: (page: number) => void;  // Optional callback when page changes
   onPageSizeChange?: (size: number) => void;  // Optional callback when page size changes
+  // Sorting props (server-side): header arrows on columns with `sortable: true`
+  sort?: SortConfig;
+  onSortChange?: (sort: SortConfig) => void;
   // Responsive props
   responsive?: boolean;  // Enable responsive card view on mobile (default: true)
   minWidth?: number;  // Minimum width of the table
