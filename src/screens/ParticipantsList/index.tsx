@@ -1,3 +1,4 @@
+import MissingProgramIdBanner from '@components/MissingProgramIdBanner';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Box,
@@ -420,6 +421,7 @@ const ParticipantsList: React.FC = () => {
         <PageHeader title={t('participants.myParticipants')} />
         <Container>
           <VStack {...styles.contentVStack}>
+            <MissingProgramIdBanner />
             {/* Search Bar and Active/Inactive Filter */}
             <HStack {...styles.searchFilterHStack}>
               <Box {...styles.searchBarContainer}>

@@ -42,6 +42,7 @@ export type FilterConfig = {
   placeholder?: string; // Fallback if placeholderKey is not provided
   placeholderKey?: string; // Translation key for the placeholder
   disabled?: boolean; // Disable the filter (e.g., district when no province selected)
+  resetOnChange?: string[]; // Other filter attrs to clear when this one changes
   // paginated-select specific props
   fetchFn?: (params: PaginatedSelectFetchParams) => Promise<PaginatedSelectFetchResult>;
   dependencyAttr?: string; // Attr of another filter this depends on (auto-cleared when dependency changes)
@@ -80,7 +81,9 @@ export const mapStatusLabelToAPI = (statusLabel: string): string => {
  * Custom hook to manage user management filters with API integration
  * Fetches roles and provinces from API and builds filter options dynamically
  */
-export const useUserManagementFilters = (filters: Record<string, any>, lockProvince = false, allowedProvinceIds: string[] = []) => {
+const EMPTY_IDS: string[] = [];
+
+export const useUserManagementFilters = (filters: Record<string, any>, lockProvince = false, allowedProvinceIds: string[] = EMPTY_IDS, allowedSiteIds: string[] = EMPTY_IDS) => {
   // Check if user is a tenant_admin using the reusable hook
   const isTenantAdmin = useIsTenantAdmin();
 
@@ -157,7 +160,11 @@ export const useUserManagementFilters = (filters: Record<string, any>, lockProvi
           page: 1,
           limit: 100,
         });
-        const sitesData = sitesResponse.result?.data || [];
+        let sitesData: SiteEntity[] = sitesResponse.result?.data || [];
+        // A supervisor with an explicit site scope only sees those sites of the selected province
+        if (allowedSiteIds.length > 0) {
+          sitesData = sitesData.filter((s: SiteEntity) => allowedSiteIds.includes(String(s._id)));
+        }
         setSites(sitesData);
       } catch (error) {
         console.error('Error fetching sites:', error);
@@ -166,25 +173,19 @@ export const useUserManagementFilters = (filters: Record<string, any>, lockProvi
     };
 
     fetchSites();
-  }, [filters.province]); // Re-fetch when province filter changes
+  }, [filters.province, allowedSiteIds]); // Re-fetch when province filter (or site scope) changes
 
   // Build dynamic filter options with API data
   const filterOptions = useMemo(() => {
     // Build role filter from API roles
-    // tenant_admin only manages Coaches/Participants directly, so there's no
-    // combined "All Roles" option for them - they must pick one specific role.
-    const roleFilterOptions = isTenantAdmin
-      ? roles.map((role: Role) => ({
-          label: getRoleDisplayLabel(role.label),
-          value: role.title,
-        }))
-      : [
-          { labelKey: 'admin.filters.allRoles', value: 'all-roles' },
-          ...roles.map((role: Role) => ({
-            label: getRoleDisplayLabel(role.label), // Display label in dropdown
-            value: role.title, // Use title as value for filtering (unique identifier)
-          })),
-        ];
+    // No role is preselected for anyone; tenant_admin's `roles` is already limited to Coach/Participant.
+    const roleFilterOptions = [
+      { labelKey: 'admin.filters.allRoles', value: 'all-roles' },
+      ...roles.map((role: Role) => ({
+        label: getRoleDisplayLabel(role.label), // Display label in dropdown
+        value: role.title, // Use title as value for filtering (unique identifier)
+      })),
+    ];
 
     // Build province filter from API provinces
     // A viewer with a work scope (supervisor) only sees their provinces; no "All" when scoped
@@ -214,13 +215,6 @@ export const useUserManagementFilters = (filters: Record<string, any>, lockProvi
       })),
     ];
 
-    // Coaches (org_admin) are managed irrespective of
-    // province/site (the LC fetch path already ignores both), so hide
-    // those filters entirely when that role is selected to avoid a
-    // confusing no-op control. They remain shown as-is for Participants
-    // (and any other role).
-    const isLcRoleSelected = filters.role === 'org_admin';
-
     return [
       {
         nameKey: 'common.search',
@@ -245,26 +239,22 @@ export const useUserManagementFilters = (filters: Record<string, any>, lockProvi
           { labelKey: 'admin.filters.deactivated', value: 'Deactivated' },
         ],
       },
-      ...(isLcRoleSelected
-        ? []
-        : [
-            {
-              nameKey: 'admin.filters.province',
-              attr: 'province',
-              type: 'select' as const,
-              data: provinceFilterOptions,
-              disabled: lockProvince, // Locked to the tenant_admin's own province, when set
-            },
-            {
-              nameKey: 'admin.filters.site',
-              attr: 'site',
-              type: 'select' as const,
-              data: siteFilterOptions,
-              disabled: shouldDisableSiteFilter, // Disable until province is selected
-            },
-          ]),
+      {
+        nameKey: 'admin.filters.province',
+        attr: 'province',
+        type: 'select' as const,
+        data: provinceFilterOptions,
+        disabled: lockProvince, // Locked only when the supervisor works in exactly one province
+      },
+      {
+        nameKey: 'admin.filters.site',
+        attr: 'site',
+        type: 'select' as const,
+        data: siteFilterOptions,
+        disabled: shouldDisableSiteFilter, // Disable until province is selected
+      },
     ];
-  }, [roles, provinces, sites, filters.province, filters.role, lockProvince, isTenantAdmin]);
+  }, [roles, provinces, sites, filters.province, lockProvince, allowedProvinceIds]);
 
   return {
     filters: filterOptions,

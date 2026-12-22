@@ -312,6 +312,7 @@ export const getUsersColumns = (handlers?: {
       key: 'id',
       label: 'admin.users.id',
       flex: 1.5,
+      sortable: true,
       render: (user) => (
         <Text {...TYPOGRAPHY.paragraph} {...styles.nameText}>
           {String(user.id ?? '-')}
@@ -326,6 +327,7 @@ export const getUsersColumns = (handlers?: {
       key: 'name',
       label: 'admin.users.name',
       flex: 1.5,
+      sortable: true,
       render: (user) => (
         <Text {...TYPOGRAPHY.paragraph} {...styles.nameText}>
           {String(user.name ?? '-')}

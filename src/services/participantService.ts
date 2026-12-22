@@ -36,7 +36,7 @@ export const getParticipantsList = async (params: ParticipantSearchParams): Prom
       ids.map(id => offlineStorage.read<any>(PARTICIPANT_KEYS.listSnapshot(params.userId, id)).catch(() => null)),
     );
     const participants = snapshots.filter(Boolean);
-    return { result: { data: participants, count: participants.length } } as unknown as ParticipantSearchResponse;
+    return { result: { data: participants, total: participants.length } } as unknown as ParticipantSearchResponse;
   }
 
   try {
@@ -51,15 +51,30 @@ export const getParticipantsList = async (params: ParticipantSearchParams): Prom
     } = params;
 
 
+    const programId = process.env.GLOBAL_LC_PROGRAM_ID as string;
+
+    // Single participant: entityId is the participant's userId
+    if (entityId) {
+      const entityResponse = await api.get<any>(
+        `${API_ENDPOINTS.PROGRAM_USER_ENTITY}/${encodeURIComponent(entityId)}?${new URLSearchParams({ programId }).toString()}`,
+        withRetry(OBSERVATION_RETRY_CONFIG),
+      );
+      const result = entityResponse.data?.result;
+      const entity = result?.data ?? result;
+      // Callers read result.data[0], so always return an array
+      const data = Array.isArray(entity) ? entity : entity ? [entity] : [];
+      return { ...entityResponse.data, result: { data } };
+    }
+
     // Build query string
+    // userId is in the query; the caller is the coach (org_admin), so the API returns their users
     const queryParams = new URLSearchParams({
       userId,
       type,
       page: page.toString(),
       limit: limit.toString(),
       search: search || '',
-      programId: process.env.GLOBAL_LC_PROGRAM_ID as string,
-      ...(entityId ? {entityId}:{})
+      programId,
     });
 
     // Add status to query params if provided
@@ -68,7 +83,7 @@ export const getParticipantsList = async (params: ParticipantSearchParams): Prom
     }
 
 
-    const endpoint = `${API_ENDPOINTS.PARTICIPANTS_LIST}?${queryParams.toString()}`;
+    const endpoint = `${API_ENDPOINTS.PROGRAM_USER_ENTITIES}?${queryParams.toString()}`;
     
     // Validate entity_id before constructing endpoint
     // if (!entity_id?.trim()) {
@@ -79,10 +94,7 @@ export const getParticipantsList = async (params: ParticipantSearchParams): Prom
     // const subEntityListResponse = await api.get<any>(subEntityListEndpoint);
     // const subEntityList = subEntityListResponse.data?.result?.data || [];
 
-    const response = await api.get<ParticipantSearchResponse>(
-      endpoint,
-      entityId ? withRetry(OBSERVATION_RETRY_CONFIG) : undefined,
-    );
+    const response = await api.get<ParticipantSearchResponse>(endpoint);
     return response.data;
   } catch (error: any) {
     // Error is already handled by axios interceptor

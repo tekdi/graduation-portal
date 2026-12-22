@@ -69,6 +69,8 @@ export interface UserSearchParams {
   province?: string;
   site?: string;
   userIds?: (string | number)[];
+  sort_by?: string;
+  order?: 'ASC' | 'DESC';
 }
 
 /**

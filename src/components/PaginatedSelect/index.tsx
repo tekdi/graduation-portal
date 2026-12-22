@@ -408,7 +408,9 @@ const PaginatedSelect: React.FC<PaginatedSelectProps> = ({
                 const itemLabel = getLabel(item);
 
                 // Optional secondary info line (status, site, etc.)
-                const secondaryText: string | null = item.status
+                const secondaryText: string | null = item.secondaryText
+                  ? String(item.secondaryText)
+                  : item.status
                   ? `- ${item.status}`
                   : item.site_name
                   ? `- ${item.site_name}`
@@ -462,7 +464,7 @@ const PaginatedSelect: React.FC<PaginatedSelectProps> = ({
                             fontSize="$xs"
                             fontFamily="Inter"
                             color="$textMutedForeground"
-                            numberOfLines={1}
+                            numberOfLines={3}
                           >
                             {secondaryText}
                           </Text>

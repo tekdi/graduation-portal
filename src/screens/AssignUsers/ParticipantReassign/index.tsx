@@ -19,7 +19,7 @@ import { getUsersList } from '../../../services/usersService';
 import {
   getMappedLCsForSupervisor,
   getMappedParticipantsForLC,
-  getSupervisorsByProvince,
+  getSupervisorOptions,
   reassignParticipants,
 } from '../../../services/assignUsersService';
 import { AssignUsersStyles } from '../Styles';
@@ -93,7 +93,8 @@ const ParticipantReassign: React.FC = () => {
         if (owner) {
           const res = await getMappedLCsForSupervisor({ userId: owner, programId, type: 'org_admin', page: p, limit, search: q || '' });
           const data = res?.result?.data || [];
-          return { data: data.map(lcOption), total: res?.result?.total ?? res?.result?.count ?? data.length };
+          // the overall total is top-level (next to `result`); top-level `count` is only this page's size
+          return { data: data.map(lcOption), total: res?.total ?? res?.result?.total ?? data.length };
         }
         const res: any = await getUsersList({ type: 'org_admin', role: 'org_admin', page: p, limit, search: q || '' } as any);
         const data = res?.result?.data || [];
@@ -111,10 +112,13 @@ const ParticipantReassign: React.FC = () => {
   const fetchToCoaches = useMemo(() => {
     const exclude = new Set(sourceKey ? sourceKey.split(',') : []);
     const base = fetchCoaches(supervisor?.value);
+    let excluded = 0; // running count over the loaded pages, so the list can reach its end
     return async (params: PaginatedSelectFetchParams): Promise<PaginatedSelectFetchResult> => {
       const res = await base(params);
       const data = res.data.filter((lc: any) => !exclude.has(String(lc.value)));
-      return { data, total: Math.max(0, res.total - (res.data.length - data.length)) };
+      if (params.page === 1) excluded = 0;
+      excluded += res.data.length - data.length;
+      return { data, total: res.total - excluded };
     };
   }, [fetchCoaches, supervisor?.value, sourceKey]);
   useEffect(() => {
@@ -123,12 +127,7 @@ const ParticipantReassign: React.FC = () => {
 
   const fetchSupervisors = useCallback(
     async ({ page: p, limit, search: q }: PaginatedSelectFetchParams): Promise<PaginatedSelectFetchResult> => {
-      const res = await getSupervisorsByProvince({ page: p, limit, search: q });
-      const data = res?.result?.data || [];
-      return {
-        data: data.map((s: any) => ({ label: s.name || s.email || '', value: String(s.id || s._id), ...s })),
-        total: (res?.result as any)?.total ?? (res?.result as any)?.count ?? data.length,
-      };
+      return getSupervisorOptions({ page: p, limit, search: q });
     },
     []
   );
@@ -244,50 +243,46 @@ const ParticipantReassign: React.FC = () => {
   const execute = async (): Promise<void> => {
     if (!toLc) return;
     setSubmitting(true);
-    let succeeded = 0;
     let failed = skipped;
     const reasons = new Set<string>();
     if (skipped) reasons.add(t('admin.assignUsers.participantReassign.alreadyThere', 'Participant is already assigned to the selected Coach'));
-    const moved = new Set<string>();
+    let started: string[] = [];
     try {
       const result = await reassignParticipants({
         targetLcId: toLc.value,
         reason,
         participants: picked.map((r) => ({ participantId: r.id, sourceLcId: r.sourceLcId })),
       });
-      succeeded += result.succeeded;
-      failed += result.failed;
-      result.participants.forEach((p) => (p.status === 'SUCCESS' ? moved.add(p.participantId) : p.error && reasons.add(p.error)));
+      started = result.started;
+      failed += result.failed.length;
+      result.failed.forEach((f) => reasons.add(f.error));
     } catch (e: any) {
-      const result = e?.data?.result;
-      if (result) {
-        succeeded += result.succeeded || 0;
-        failed += result.failed || 0;
-        (result.participants || []).forEach((p: any) => p.status === 'SUCCESS' ? moved.add(p.participantId) : p.error && reasons.add(p.error));
-      } else {
-        failed += picked.length;
-        reasons.add(e?.message || 'Reassignment failed');
-      }
+      failed += picked.length;
+      reasons.add(e?.message || 'Reassignment failed');
     } finally {
       setSubmitting(false);
     }
 
-    if (moved.size) {
+    if (started.length) {
       setSelected((prev) => {
         const next = new Map(prev);
-        moved.forEach((id) => next.delete(id));
+        started.forEach((id) => next.delete(id));
         return next;
       });
       setReloadKey((k) => k + 1);
     }
     const detail = [...reasons].slice(0, 2).join('; ');
+    const startedMessage = t(
+      'admin.assignUsers.participantReassign.started',
+      'The participant reassignment process has started. You will be notified once the batch is completed.'
+    );
     if (failed === 0) {
-      showAlert('success', t('admin.assignUsers.participantReassign.success', '{{n}} participant(s) reassigned to {{lc}}').replace('{{n}}', String(succeeded)).replace('{{lc}}', toLc.label));
+      showAlert('success', startedMessage);
       setConfirmOpen(false);
-    } else if (succeeded > 0) {
-      showAlert('warning', `${succeeded} reassigned, ${failed} failed${detail ? `: ${detail}` : ''}`);
+    } else if (started.length) {
+      showAlert('warning', `${startedMessage} ${failed} participant(s) could not be queued${detail ? `: ${detail}` : ''}`);
     } else {
-      showAlert('error', `No participants were moved${detail ? `: ${detail}` : ''}`);
+      showAlert('error', `The reassignment could not be started${detail ? `: ${detail}` : ''}`);
     }
   };
 
