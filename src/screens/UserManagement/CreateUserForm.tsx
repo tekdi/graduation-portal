@@ -9,6 +9,8 @@ import { updateMentorExtension } from '../../services/mentoringService';
 import { useUserManagementFilters } from '@constants/USER_MANAGEMENT';
 import type { AdminUserManagementData } from '@app-types/Users';
 import { ROLE_NAMES, ORG_DETAIL_ROLES, getRoleDisplayLabel } from '@constants/ROLES';
+import { useAuth, useIsTenantAdmin } from '../../contexts/AuthContext';
+import { getWorkProvinceIds, getWorkSiteIds } from '@utils/workScope';
 import { CREATE_USER_FORM_SCHEMA, INPUT_STYLE } from '@constants/CREATE_USER_FORM_SCHEMA';
 
 interface CreateUserFormProps {
@@ -26,7 +28,25 @@ export const CreateUserForm = React.memo<CreateUserFormProps>(({
   t,
 }) => {
   const { showAlert } = useAlert();
-  const { roles, provinces, genders, organisations, positions, countryCodes } = useUserManagementFilters({});
+  const { roles: allRoles, provinces: allProvinces, genders, organisations, positions, countryCodes } = useUserManagementFilters({});
+  const { user: currentUser } = useAuth();
+  const isTenantAdmin = useIsTenantAdmin();
+
+  // A supervisor (tenant_admin) can only create participants ('user' role) inside their own work scope
+  const scopeProvinceIds = useMemo(() => (isTenantAdmin ? getWorkProvinceIds(currentUser) : []), [isTenantAdmin, currentUser]);
+  const scopeSiteIds = useMemo(() => (isTenantAdmin ? getWorkSiteIds(currentUser) : []), [isTenantAdmin, currentUser]);
+  const roles = useMemo(
+    () => (isTenantAdmin ? allRoles.filter((r: any) => r.title === ROLE_NAMES.USER) : allRoles),
+    [isTenantAdmin, allRoles],
+  );
+  const provinces = useMemo(
+    () => (scopeProvinceIds.length > 0 ? allProvinces.filter((p: any) => scopeProvinceIds.includes(String(p._id))) : allProvinces),
+    [allProvinces, scopeProvinceIds],
+  );
+  const filterSitesToScope = useCallback(
+    (sites: any[]) => (scopeSiteIds.length > 0 ? sites.filter((s: any) => scopeSiteIds.includes(String(s._id))) : sites),
+    [scopeSiteIds],
+  );
   const initialValues = useMemo(() => {
     const vals: Record<string, any> = {};
     const initializeField = (field: FormField) => {
@@ -53,9 +73,9 @@ export const CreateUserForm = React.memo<CreateUserFormProps>(({
   const [allSites, setAllSites] = useState<any[]>([]);
   useEffect(() => {
     getSitesByProvince()
-      .then(res => setAllSites(res.result?.data || []))
+      .then(res => setAllSites(filterSitesToScope(res.result?.data || [])))
       .catch(() => setAllSites([]));
-  }, []);
+  }, [filterSitesToScope]);
 
   const workSiteOptions = useMemo(
     () => getSitesForProvinces(provinces, allSites, values.workProvinceIds),
@@ -68,9 +88,9 @@ export const CreateUserForm = React.memo<CreateUserFormProps>(({
       return;
     }
     getSitesByProvince({ provinceId: values.provinceId })
-      .then(res => setFormSites(res.result?.data || []))
+      .then(res => setFormSites(filterSitesToScope(res.result?.data || [])))
       .catch(() => setFormSites([]));
-  }, [values.provinceId]);
+  }, [values.provinceId, filterSitesToScope]);
 
   useEffect(() => {
     if (isOpen) {
@@ -141,6 +161,13 @@ export const CreateUserForm = React.memo<CreateUserFormProps>(({
       return next;
     });
   }, [roles, optionsMapWithWork, provinces, allSites]);
+
+  // Supervisors have a single allowed role, so preselect it
+  useEffect(() => {
+    if (isOpen && isTenantAdmin && roles.length === 1 && !values.roleId) {
+      handleFieldChange('roleId', roles[0].id.toString());
+    }
+  }, [isOpen, isTenantAdmin, roles, values.roleId, handleFieldChange]);
 
   const handleSubmit = useCallback(async () => {
     const validationErrs = validateSchema(CREATE_USER_FORM_SCHEMA, values, optionsMapWithWork);

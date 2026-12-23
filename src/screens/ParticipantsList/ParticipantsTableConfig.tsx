@@ -123,6 +123,13 @@ const allParticipantsColumns: ColumnDef<Participant>[] = [
         )
       );
 
+      // Pending IDP (pathway) change request; details are only shown on the participant detail page
+      const isIdpChangeUnderReview = Boolean(
+        (participant as any)?.pendingChangeRequest?.some(
+          (request: any) => request.action === 'USER_PROJECT_TEMPLATE_CHANGE' && request.status === 'PENDING'
+        )
+      );
+
       return (
         <VStack space="xs">
           <Text {...TYPOGRAPHY.h4} color="$textForeground" lineHeight="$sm">
@@ -131,6 +138,11 @@ const allParticipantsColumns: ColumnDef<Participant>[] = [
           {isDropoutRequestSentForApproval && (
             <Text {...TYPOGRAPHY.bodySmall} color="$warning600" fontSize="$xs">
               {t('participantDetail.header.dropoutUnderReview')}
+            </Text>
+          )}
+          {isIdpChangeUnderReview && (
+            <Text {...TYPOGRAPHY.bodySmall} color="$warning600" fontSize="$xs">
+              {t('participantDetail.idpChangeUnderReview', 'IDP changes are under review')}
             </Text>
           )}
         </VStack>

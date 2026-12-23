@@ -7,7 +7,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable } from 'react-native';
 import { VStack, HStack, Text, Button, ButtonText, Card, Box, Checkbox, CheckboxIndicator, CheckboxIcon, CheckIcon, Input, InputField } from '@gluestack-ui/themed';
-import { LucideIcon, Modal, Select, useAlert } from '@ui';
+import { LucideIcon, Modal, Select, useAlert, Progress, ProgressFilledTrack, Tooltip, TooltipContent, TooltipText } from '@ui';
 import DataTable from '@components/DataTable';
 import PaginatedSelect from '@components/PaginatedSelect';
 import type { ColumnDef } from '@app-types/components';
@@ -23,6 +23,8 @@ import {
   reassignParticipants,
 } from '../../../services/assignUsersService';
 import { AssignUsersStyles } from '../Styles';
+import { StatusBadge } from '../../ParticipantsList/StatusBadge';
+import { STATUS } from '@constants/app.constant';
 import { REASSIGNMENT_REASONS, DEFAULT_REASON } from './constants';
 
 declare const process: { env: { [key: string]: string | undefined } };
@@ -36,10 +38,30 @@ type Row = {
   site: string;
   province: string;
   status: string;
+  progress: number;
   sourceLcId: string;
   sourceLcName: string;
 };
 type Picked = { value: string; label: string };
+
+// Full-width bar; the percentage is shown on hover
+const ProgressCell: React.FC<{ progress: number }> = ({ progress }) => (
+  <Tooltip
+    placement="top"
+    offset={6}
+    trigger={(triggerProps: any) => (
+      <HStack {...triggerProps} space="xs" alignItems="center" width="$full">
+        <Progress value={progress} flex={1} size="sm" bg="$progressBarBackground">
+          <ProgressFilledTrack bg="$progressBarFillColor" />
+        </Progress>
+      </HStack>
+    )}
+  >
+    <TooltipContent>
+      <TooltipText>{progress}%</TooltipText>
+    </TooltipContent>
+  </Tooltip>
+);
 
 const placeOf = (d: any) => d?.label || (typeof d === 'string' ? d : '');
 
@@ -155,6 +177,10 @@ const ParticipantReassign: React.FC = () => {
               site: placeOf(p.userDetails?.site) || placeOf(p.userDetails?.district) || '',
               province: placeOf(p.userDetails?.province),
               status: p.status || '',
+              // programUsers/entities rows carry idpProgress at the top level (same as the Participants list)
+              progress: Math.round(
+                (p.idpProgress ?? p.programDetails?.idpProgress ?? p.metaInformation?.idpProgress)?.completionPercentage || 0
+              ),
               sourceLcId: fromLc.value,
               sourceLcName: fromLc.label,
             }))
@@ -223,14 +249,13 @@ const ParticipantReassign: React.FC = () => {
       ),
     },
     {
-      key: 'action',
-      label: t('admin.assignUsers.participantReassign.quickAction', 'Quick Action'),
-      align: 'right',
+      key: 'status',
+      label: t('admin.users.status', 'Status'),
       render: (r) => (
-        <Button size="xs" variant="outline" onPress={() => setSelected(new Map([[r.id, r]]))}>
-          <LucideIcon name="ArrowLeftRight" size={14} />
-          <ButtonText ml="$1">{t('admin.assignUsers.participantReassign.reassign', 'Reassign')}</ButtonText>
-        </Button>
+        <VStack space="xs" alignItems="flex-start" width="$full">
+          <StatusBadge status={r.status} />
+          {r.status === STATUS.IN_PROGRESS && <ProgressCell progress={r.progress} />}
+        </VStack>
       ),
     },
   ];

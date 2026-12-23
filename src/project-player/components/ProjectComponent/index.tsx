@@ -20,6 +20,7 @@ import { LucideIcon, Modal, useAlert } from '@ui';
 import { submitInterventionPlan, updateInterventionPlan, requestChange } from '../../services/projectPlayerService';
 import { PLAYER_MODE } from '@constants/app.constant';
 import { isNetworkOffline } from '@utils/networkStatus';
+import { getHierarchyUserId, HIERARCHY_LEVEL } from '@utils/hierarchy';
 import offlineStorage from '../../../services/offlineStorage';
 import { PARTICIPANT_KEYS } from '@constants/STORAGE_KEYS';
 import { useAuth } from '@contexts/AuthContext';
@@ -210,7 +211,7 @@ const ProjectComponent = React.memo(() => {
       if (isReplace) {
         if (user?.role === 'org_admin') {
           const response = await requestChange({
-            requestees: [config.profileInfo?.hierarchy?.['1'] || ''],
+            requestees: [getHierarchyUserId(config.profileInfo, HIERARCHY_LEVEL.SUPERVISOR)],
             entityId: config.profileInfo?.entityId || userId,
             action: 'USER_PROJECT_TEMPLATE_CHANGE',
             changePayload: { ...reqBody, projectId: oldProjectData._id },

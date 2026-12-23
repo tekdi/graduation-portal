@@ -982,6 +982,7 @@ return (
             </Text>
           </Button>
 
+          {isSupervisor && (
           <Button
             {...(activeTab === 'PARTICIPANT_REASSIGN'
               ? titleHeaderStyles.solidButton
@@ -1001,13 +1002,14 @@ return (
               {t('admin.actions.participantreassign', 'Participant Reassign')}
             </Text>
           </Button>
+          )}
         </HStack>
       )}
     />
 
     <MissingProgramIdBanner />
 
-    {activeTab === 'PARTICIPANT_REASSIGN' && <ParticipantReassign />}
+    {isSupervisor && activeTab === 'PARTICIPANT_REASSIGN' && <ParticipantReassign />}
 
     {activeTab === 'LC_TO_SUPERVISOR' && (
       <>
