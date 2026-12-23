@@ -34,6 +34,7 @@ import { useAuth, useIsdminPanalAccess, User } from '@contexts/AuthContext';
 import DownloadFormsCard from './ParticipantHeader/DownloadFormsCard';
 import { ProjectData } from '../../project-player/types';
 import logger from '@utils/logger';
+import { getHierarchyUserId, HIERARCHY_LEVEL } from '@utils/hierarchy';
 import { ENDLINE_KEYWORD, FILTER_KEYWORDS, INDIVIDUAL_CHECKIN_KEYWORD } from '@constants/LOG_VISIT_CARDS';
 import { getObservationSubmissions, getTargetedSolutions } from '../../services/solutionService';
 import LogVisitModulePopup from './LogVisitModulePopup';
@@ -102,7 +103,7 @@ export default function ParticipantDetail() {
   const [status, setStatus] = useState('');
   const [idpCreated, setIdpCreated] = useState(false);
   const [participant, setParticipant] = useState<User | undefined>();
-  const resolvedCreatorId = participant?.hierarchy?.[0] || participant?.extra?.hierarchy?.find((item: any) => item.level === 0)?.id;
+  const resolvedCreatorId = getHierarchyUserId(participant, HIERARCHY_LEVEL.COACH);
   const [areAllTasksCompleted, setAreAllTasksCompleted] = useState(false);
   const [updatedProgress, setUpdatedProgress] = useState<number | undefined>(
     undefined,

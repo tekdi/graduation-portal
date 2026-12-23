@@ -12,6 +12,7 @@ import { PageHeader } from '@components/PageHeader';
 import { ParticipantData } from '@app-types/participant';
 import { AssessmentSurveyCardData } from '@app-types/participant';
 import logger from '@utils/logger';
+import { getHierarchyUserId, HIERARCHY_LEVEL } from '@utils/hierarchy';
 import { isWeb } from '@utils/platform';
 import { useAuth, User } from '@contexts/AuthContext';
 import { FILTER_KEYWORDS } from '@constants/LOG_VISIT_CARDS';
@@ -122,10 +123,7 @@ const LogVisit: React.FC = () => {
                 variant="outlineghost"
                 onPress={() => {
                   const resolvedCoachId =
-                    participant?.hierarchy?.[0] ||
-                    participant?.extra?.hierarchy?.find(
-                      (item: any) => item.level === 0,
-                    )?.id;
+                    getHierarchyUserId(participant, HIERARCHY_LEVEL.COACH);
 
                   // @ts-ignore
                   navigation.navigate('check-ins-list', {

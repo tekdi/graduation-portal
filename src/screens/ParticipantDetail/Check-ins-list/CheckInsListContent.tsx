@@ -28,6 +28,7 @@ import NotFound from '@components/NotFound';
 import { ParticipantData } from '@app-types/participant';
 import { AssessmentSurveyCardData } from '@app-types/participant';
 import logger from '@utils/logger';
+import { getHierarchyUserId, HIERARCHY_LEVEL } from '@utils/hierarchy';
 import { isWeb } from '@utils/platform';
 import { StatusBadge } from '@components/ObservationCards';
 import { CARD_STATUS, ENTITY_TYPE } from '@constants/app.constant';
@@ -105,7 +106,7 @@ const CheckInsListContent: React.FC<CheckInsListContentProps> = ({
     ParticipantData | undefined
   >(propParticipant);
   const resolvedCreatorId = useMemo(() => {
-    return (participant as any)?.hierarchy?.[0] || (participant as any)?.extra?.hierarchy?.find((item: any) => item.level === 0)?.id;
+    return getHierarchyUserId(participant, HIERARCHY_LEVEL.COACH);
   }, [participant]);
   const { t } = useLanguage();
   const { showAlert } = useAlert();

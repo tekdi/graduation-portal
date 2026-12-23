@@ -12,6 +12,7 @@ import type { ObservationFormData } from '@app-types/offline';
 import { getObservationEntities, getTargetedSolutions } from '../../../services/solutionService';
 import { FILTER_KEYWORDS } from '@constants/LOG_VISIT_CARDS';
 import logger from '@utils/logger';
+import { getHierarchyUserId, HIERARCHY_LEVEL } from '@utils/hierarchy';
 import { isWeb } from '@utils/platform';
 import dataService from '../../../services/dataService';
 import offlineStorage from '../../../services/offlineStorage';
@@ -167,7 +168,7 @@ const AssessmentSurveys: React.FC<AssessmentSurveysProps> = ({
   const getdetails = async ({solutionId,id}:{solutionId:string,id:string}) => {
     const observationData = await getObservationEntities({
       solutionId,
-      profileData: canAccessAdmin ? {createdBy: participant?.hierarchy?.[0] || participant?.extra?.hierarchy?.find((item: any) => item.level === 0)?.id} : {},
+      profileData: canAccessAdmin ? {createdBy: getHierarchyUserId(participant, HIERARCHY_LEVEL.COACH)} : {},
     });
     if (
       observationData.result?.entityType === ENTITY_TYPE.PARTICIPANT &&

@@ -27,6 +27,7 @@ import {
   notOfflineParticipantMenuItems,
 } from '@constants/PARTICIPANTS_LIST';
 import logger from '@utils/logger';
+import { getHierarchyUserId, HIERARCHY_LEVEL } from '@utils/hierarchy';
 import { usePlatform } from '@utils/platform';
 import ObservationContent from '../Observation/ObservationContent';
 import CheckInsListContent from '../ParticipantDetail/Check-ins-list/CheckInsListContent';
@@ -266,7 +267,7 @@ export const ActionColumn: React.FC<ActionColumnProps> = ({
       try {
         if (user?.role === 'org_admin') {
           const response = await requestChange({
-            requestees: [String(participant.hierarchy[1])],
+            requestees: [getHierarchyUserId(participant, HIERARCHY_LEVEL.SUPERVISOR)],
             entityId: userEntityId,
             action: 'PROGRAM_USER_DROPPING_OUT',
             changePayload: {

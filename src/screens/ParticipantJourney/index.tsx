@@ -11,6 +11,7 @@ import dataService from '../../services/dataService';
 import { getUserProfile } from '../../services/authenticationService';
 import { participantJourneyStyles } from './Styles';
 import { isWeb } from '@utils/platform';
+import { getHierarchyUserId, HIERARCHY_LEVEL } from '@utils/hierarchy';
 import { getParticipantStatusBadgeKey } from '@utils/participantJourneyUtils';
 
 const IconBadge: React.FC<{
@@ -88,7 +89,7 @@ const ParticipantJourneyPortal: React.FC = () => {
             setAccountUserStatus(pData.accountUserStatus);
           }
           setPendingChangeRequest(Array.isArray(pData?.pendingChangeRequest) ? pData.pendingChangeRequest : []);
-          const coachId = pData?.hierarchy?.['0'] || pData?.hierarchy?.[0];
+          const coachId = getHierarchyUserId(pData, HIERARCHY_LEVEL.COACH);
           if (coachId) {
             try {
               const coachProfile = await getUserProfile(String(coachId));

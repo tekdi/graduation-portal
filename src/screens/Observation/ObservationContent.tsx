@@ -27,6 +27,7 @@ import { PARTICIPANT_KEYS } from '@constants/STORAGE_KEYS';
 import type { ObservationFormData, PendingFile } from '@app-types/offline';
 import { isNetworkOffline } from '@utils/networkStatus';
 import { shouldFetchOnline } from '@utils/helper';
+import { getHierarchyUserId, HIERARCHY_LEVEL } from '@utils/hierarchy';
 import { updateTaskStatus } from '../../project-player/utils/taskUtils';
 
 interface ObservationData {
@@ -189,7 +190,7 @@ const ObservationContent: React.FC<ObservationContentProps> = ({
           entityId,
           submissionNumber:numsub,
           evidenceCode:observationSubmissionsLast?.evidencesStatus?.[0]?.code,
-          ...(canAccessCoachObservations ? {createdBy: entityParticiapnt ? participant?.id : participant?.hierarchy[0]} : {}),
+          ...(canAccessCoachObservations ? {createdBy: entityParticiapnt ? participant?.id : getHierarchyUserId(participant, HIERARCHY_LEVEL.COACH)} : {}),
         });
         observationSolution = {...response.result,submission:observationSubmissionsLast};
       }
@@ -259,7 +260,7 @@ const ObservationContent: React.FC<ObservationContentProps> = ({
         const entityParticiapnt = entityType === ENTITY_TYPE.LINKAGE_CHAMPION;
         const observationData = await getObservationEntities({
           solutionId,
-          profileData: canAccessCoachObservations ? {createdBy: entityParticiapnt ? participant?.id : participant?.hierarchy[0]} : {},
+          profileData: canAccessCoachObservations ? {createdBy: entityParticiapnt ? participant?.id : getHierarchyUserId(participant, HIERARCHY_LEVEL.COACH)} : {},
         });
         if(!observationData.result?.allowMultipleAssessemts && submissionNumber && submissionNumber > 1){
           showAlert('error', t('logVisit.multipleAssessemtsNotAllowed'));
