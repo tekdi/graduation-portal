@@ -91,7 +91,7 @@ const Header: React.FC<{
 }) => {
   const { colorMode, setColorMode } = useGlobal();
   const isDark = colorMode === 'dark';
-  const { user, logout, isLoggedIn } = useAuth();
+  const { user, logout, refreshUser, isLoggedIn } = useAuth();
   const { isMobile } = usePlatform();
   const { t, currentLanguage, changeLanguage } = useLanguage();
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -486,7 +486,10 @@ const Header: React.FC<{
         <UserProfileModal
           isOpen={showAdminProfileModal}
           onClose={() => setShowAdminProfileModal(false)}
-          onSuccess={() => setShowAdminProfileModal(false)}
+          onSuccess={() => {
+            setShowAdminProfileModal(false);
+            refreshUser();
+          }}
           user={user as unknown as AdminUserManagementData}
           isMobile={isMobile}
           t={t}
