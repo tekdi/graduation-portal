@@ -112,15 +112,9 @@ const UserManagementScreen = () => {
   const { t } = useLanguage();
   const { isMobile } = usePlatform();
   const { showAlert } = useAlert();
-  const { user: currentUser, refreshUser } = useAuth();
+  const { user: currentUser } = useAuth();
   const isTenantAdmin = useIsTenantAdmin();
   console.log('isTenantAdmin', isTenantAdmin);
-  // Load the supervisor's latest provinces/sites, in case an admin changed them after login
-  useEffect(() => {
-    if (isTenantAdmin) refreshUser();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isTenantAdmin]);
-
   // tenant_admin is locked to their own province in User Management, when one is set on
   // their profile. If no province is set, the filter stays enabled/unlocked so they can
   // see all participants across provinces.
@@ -629,9 +623,7 @@ const closeProfileModal = useCallback(() => {
 
       <MissingProgramIdBanner />
 
-      {/* key: a changed work scope resets the filter to the new provinces */}
       <FilterButton
-        key={[...tenantAdminProvinceIds, ...tenantAdminSiteIds].join(',')}
         data={filterOptions}
         onFilterChange={handleFilterChange}
         initialValue={tenantAdminInitialFilters}

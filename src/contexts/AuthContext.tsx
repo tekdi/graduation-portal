@@ -7,7 +7,7 @@ import React, {
   useMemo,
 } from 'react';
 import logger from '@utils/logger';
-import { login as loginService, getUserProfile } from '../services/authenticationService';
+import { login as loginService } from '../services/authenticationService';
 import { syncLibraryMasterData } from '../services/libraryDataService';
 import offlineStorage from '../services/offlineStorage';
 import { STORAGE_KEYS } from '@constants/STORAGE_KEYS';
@@ -38,7 +38,6 @@ interface AuthContextType {
     rememberMe?: boolean,
   ) => Promise<{ success: boolean; message: string }>;
   logout: () => Promise<void>;
-  refreshUser: () => Promise<void>;
   setIsLoggedIn: (value: boolean) => void;
   loading: boolean;
   navbarData: any;
@@ -336,19 +335,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
     }
   };
 
-  // Reloads the logged-in user's profile so their own edits apply without a new login
-  const refreshUser = async () => {
-    try {
-      const profile = await getUserProfile();
-      if (!user || String(profile?.id) !== String(user.id)) return;
-      const updatedUser: User = { ...user, ...profile, role: user.role };
-      await offlineStorage.create(STORAGE_KEYS.AUTH_USER, updatedUser);
-      setUser(updatedUser);
-    } catch (error) {
-      logger.error('Failed to refresh logged-in user:', error);
-    }
-  };
-
   const logout = async () => {
     try {
       // Remove tokens
@@ -375,7 +361,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
 
   return (
     <AuthContext.Provider
-      value={{ isLoggedIn, user, login, logout, refreshUser, setIsLoggedIn, loading,navbarData, setNavbarData }}
+      value={{ isLoggedIn, user, login, logout, setIsLoggedIn, loading,navbarData, setNavbarData }}
     >
       {children}
     </AuthContext.Provider>
