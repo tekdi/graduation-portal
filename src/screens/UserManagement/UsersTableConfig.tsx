@@ -12,7 +12,7 @@ import { styles } from './Styles';
 import { useAuth } from '@contexts/AuthContext';
 import { StatusBadge as StatusBadge1 } from '../ParticipantsList/StatusBadge';
 import { USER_STATUS } from '@constants/app.constant';
-import { ADMIN_ROLES, PARTICIPANT_ROLES, getRoleDisplayLabel } from '@constants/ROLES';
+import { ADMIN_ROLES, PARTICIPANT_ROLES, VIEW_ONLY_PROFILE_ROLES, getRoleDisplayLabel } from '@constants/ROLES';
 
 /**
  * Helper function to extract role label from user object
@@ -286,7 +286,10 @@ const ActionsColumn: React.FC<{
 
   // Only show Deactivate if current user is Admin AND target user is NOT Admin
   const canDeactivate = isAdmin && !isTargetUserAdmin.isTargetUserAdmin;
-  const menuItems = getUserMenuItems(t, { canDeactivate, isParticipantRole: isTargetUserAdmin.isParticipantRole });
+  const isOwnViewOnlyProfile =
+    VIEW_ONLY_PROFILE_ROLES.includes(currentUser?.role || '') && String(user?.id) === String(currentUser?.id);
+  const menuItems = getUserMenuItems(t, { canDeactivate, isParticipantRole: isTargetUserAdmin.isParticipantRole })
+    .filter(item => !(isOwnViewOnlyProfile && item.key === 'edit'));
 
   return (
     <Menu

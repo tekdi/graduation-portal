@@ -21,6 +21,7 @@ import { UserProfileModal } from './UserProfileModal';
 import { deactivateUser, getUsersList, resetPassword } from '../../services/usersService';
 import { getParticipants, listSupervisorEntities } from '../../services/assignUsersService';
 import { useAuth, useIsTenantAdmin } from '../../contexts/AuthContext';
+import { VIEW_ONLY_PROFILE_ROLES } from '@constants/ROLES';
 import type { 
   // UserSearchParams,
    Role
@@ -812,7 +813,12 @@ const closeProfileModal = useCallback(() => {
           isMobile={isMobile}
           t={t}
           mode={profileMode}
-          onEdit={() => setProfileMode('edit')}
+          onEdit={
+            VIEW_ONLY_PROFILE_ROLES.includes(currentUser?.role || '') &&
+            String(selectedUser.id) === String(currentUser?.id)
+              ? undefined
+              : () => setProfileMode('edit')
+          }
         />
       }
 

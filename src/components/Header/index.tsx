@@ -40,7 +40,7 @@ import { profileStyles, LCProfileStyles } from '@components/ui/Modal/Styles';
 import { MenuItemData } from '@components/ui/Menu';
 import { getUserProfile } from '../../services/authenticationService';
 import { TYPOGRAPHY } from '@constants/TYPOGRAPHY';
-import { ROLE_DISPLAY_LABELS, ROLE_NAMES } from '@constants/ROLES';
+import { ROLE_DISPLAY_LABELS, ROLE_NAMES, VIEW_ONLY_PROFILE_ROLES } from '@constants/ROLES';
 import openExternalLink from '@utils/openExternalLink';
 import { useOfflineSync } from '@contexts/OfflineSyncContext';
 import { navigate } from '@utils/navigationRef';
@@ -491,7 +491,11 @@ const Header: React.FC<{
           isMobile={isMobile}
           t={t}
           mode={adminProfileModalMode}
-          onEdit={() => setAdminProfileModalMode('edit')}
+          onEdit={
+            VIEW_ONLY_PROFILE_ROLES.includes(user?.role || '')
+              ? undefined
+              : () => setAdminProfileModalMode('edit')
+          }
         />
       )}
 
