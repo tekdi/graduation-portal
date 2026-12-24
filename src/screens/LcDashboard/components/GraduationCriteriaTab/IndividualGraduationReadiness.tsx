@@ -1,6 +1,9 @@
 import React, { useMemo } from 'react';
 import { Box, HStack, VStack, Text, LucideIcon } from '@ui';
 import { useLanguage } from '@contexts/LanguageContext';
+import CriterionEvidence from '@components/CriterionEvidence';
+import ParticipantJourney from '@components/ParticipantJourney';
+import { criterionStatusKey } from '@components/CriterionEvidence/statusLabel';
 import {
   INDICATOR_CONFIG,
   PILLAR_LABELS,
@@ -13,6 +16,7 @@ import {
 
 interface IndividualGraduationReadinessProps {
   data: GraduationReadinessData;
+  showJourney?: boolean;
 }
 
 const SummaryTile: React.FC<{ label: string; count: number; colorKey: 'success' | 'warning' | 'error' | 'muted' }> = ({
@@ -39,7 +43,7 @@ const SummaryTile: React.FC<{ label: string; count: number; colorKey: 'success' 
   );
 };
 
-const IndividualGraduationReadiness: React.FC<IndividualGraduationReadinessProps> = ({ data }) => {
+const IndividualGraduationReadiness: React.FC<IndividualGraduationReadinessProps> = ({ data, showJourney = true }) => {
   const { t } = useLanguage();
   const { summary, indicators } = data;
 
@@ -58,6 +62,10 @@ const IndividualGraduationReadiness: React.FC<IndividualGraduationReadinessProps
 
   return (
     <VStack space="md" width="100%">
+      {showJourney ? (
+        <ParticipantJourney key={data.participant.id} participantId={data.participant.id} journey={data.journey} />
+      ) : null}
+
       <Box bg="$white" borderRadius="$xl" borderWidth={1} borderColor="$borderColor" p="$5">
         <HStack justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap="$2" mb="$4">
           <VStack>
@@ -88,7 +96,6 @@ const IndividualGraduationReadiness: React.FC<IndividualGraduationReadinessProps
           <SummaryTile label={t('lc.dashboard.graduation.achieved')} count={summary.achievedCount} colorKey="success" />
           <SummaryTile label={t('lc.dashboard.graduation.onTrack')} count={summary.onTrackCount} colorKey="warning" />
           <SummaryTile label={t('lc.dashboard.graduation.atRisk')} count={summary.atRiskCount} colorKey="error" />
-          <SummaryTile label={t('lc.dashboard.graduation.notComputable')} count={summary.notComputableCount} colorKey="muted" />
         </HStack>
 
         {summary.gateStatus === 'not_met' && summary.gateBlockedBy.length > 0 ? (
@@ -145,7 +152,7 @@ const IndividualGraduationReadiness: React.FC<IndividualGraduationReadinessProps
                           </Text>
                           <Box px="$2" py="$0.5" borderRadius="$full" bg={style.bg}>
                             <Text fontSize={10} fontWeight="$bold" color={style.text}>
-                              {style.label}
+                              {t(criterionStatusKey(indicator.status, indicator.reason, indicator.evidence))}
                             </Text>
                           </Box>
                         </HStack>
@@ -164,6 +171,7 @@ const IndividualGraduationReadiness: React.FC<IndividualGraduationReadinessProps
                             </Text>
                           </Box>
                         ) : null}
+                        <CriterionEvidence evidence={indicator.evidence} />
                       </VStack>
                     </HStack>
                   </Box>

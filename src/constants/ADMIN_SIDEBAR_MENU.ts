@@ -25,66 +25,35 @@ export const REPORT_FEEDBACK_MENU_ITEM: SidebarMenuItem = {
   href: process.env.REPORT_FEEDBACK_FORM_URL || 'https://forms.gle/12ZsUZs9wn2hHtfh9',
 };
 
-// All reports and dashboards under one menu, shared by the admin and Report Manager menus
+const PARTICIPANTS_REPORT_MENU_CHILD: SidebarMenuItem = {
+  key: 'participants',
+  label: 'admin.menu.participants',
+  icon: 'Users',
+  route: 'participants-report',
+};
+
+const COACH_DASHBOARD_MENU_CHILD: SidebarMenuItem = {
+  key: 'coach-dashboard',
+  label: 'admin.menu.coach',
+  icon: 'UserCheck',
+  route: 'coach-dashboard',
+};
+
+const SUPPORT_PROVIDER_MENU_CHILD: SidebarMenuItem = {
+  key: 'support-provider-dashboard',
+  label: 'admin.menu.supportProvider',
+  icon: 'ChartColumn',
+  route: 'support-provider-dashboard',
+};
+// Admin / Supervisor / Report Manager: Participants report and the Coach dashboard
 export const REPORTS_AND_DASHBOARDS_MENU_ITEM: SidebarMenuItem = {
   key: 'reports-and-dashboards',
   label: 'admin.menu.reportsAndDashboards',
   icon: 'LayoutDashboard',
-  children: [
-    {
-      key: 'participants',
-      label: 'admin.menu.participants',
-      icon: 'Users',
-      route: 'participants-report',
-    },
-    {
-      key: 'coach-progress',
-      label: 'admin.menu.coachProgressInLms',
-      icon: 'TrendingUp',
-      redirectUrl: '/lms-admin/Coach-Progress-Dashboard',
-    },
-    {
-      key: 'support-provider-dashboard',
-      label: 'admin.menu.supportProvider',
-      icon: 'ChartColumn',
-      route: 'support-provider-dashboard',
-    },
-  ],
+  children: [PARTICIPANTS_REPORT_MENU_CHILD, COACH_DASHBOARD_MENU_CHILD, SUPPORT_PROVIDER_MENU_CHILD],
 };
 
 export const MAIN_MENU_ITEMS: SidebarMenuItem[] = [
-  // Dashboard is hidden from menu but still accessible via /admin-dashboard URL
-  // {
-  //   key: 'dashboard',
-  //   label: 'admin.dashboard',
-  //   icon: 'LayoutDashboard', // Lucide icon name
-  //   route: 'admin-dashboard',
-  // },
-  // Replaced by REPORTS_AND_DASHBOARDS_MENU_ITEM, which groups all reports under one menu
-  // Pages not built yet — no route/href set; wire these up once their screens exist
-  // {
-  //   key: 'dashboards',
-  //   label: 'admin.menu.dashboards',
-  //   icon: 'LayoutDashboard',
-  //   children: [
-  //     // {
-  //     //   key: 'participants',
-  //     //   label: 'admin.menu.participants',
-  //     //   icon: 'Users',
-  //     // },
-  //     // {
-  //     //   key: 'support-providers',
-  //     //   label: 'admin.menu.supportProviders',
-  //     //   icon: 'Briefcase',
-  //     // },
-  //     {
-  //       key: 'coach-progress',
-  //       label: 'admin.menu.coachProgress',
-  //       icon: 'TrendingUp',
-  //       redirectUrl:"/lms-admin/Coach-Progress-Dashboard"
-  //     },
-  //   ],
-  // },
   REPORTS_AND_DASHBOARDS_MENU_ITEM,
   {
     key: 'user-management',
@@ -104,13 +73,6 @@ export const MAIN_MENU_ITEMS: SidebarMenuItem[] = [
     icon: 'ClipboardCheck', // Lucide icon name
     route: 'review-requests',
   },
-  // Moved under Reports and Dashboards
-  // {
-  //   key: 'support-provider-dashboard',
-  //   label: 'admin.menu.supportProviderDashboard',
-  //   icon: 'ChartColumn', // Lucide icon name
-  //   route: 'support-provider-dashboard',
-  // },
   // Shown only to the admin role (filtered in Sidebar)
   {
     key: 'template-management',

@@ -79,6 +79,10 @@ const SimplePieChart: React.FC<SimplePieChartProps> = ({
 
   const buildWedgePath = (startAngle: number, endAngle: number) => {
     const angle = endAngle - startAngle;
+    // A single 100% slice starts and ends at the same point, which an arc cannot draw: use two half circles.
+    if (Math.abs(angle) >= 359.99) {
+      return `M ${centerX - radius},${centerY} A ${radius},${radius} 0 1 1 ${centerX + radius},${centerY} A ${radius},${radius} 0 1 1 ${centerX - radius},${centerY} Z`;
+    }
     const largeArc = Math.abs(angle) > 180 ? 1 : 0;
 
     const startRad = (startAngle * Math.PI) / 180;

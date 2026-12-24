@@ -29,7 +29,7 @@ export const dashboardCardsStyles = {
   card: {
     size: 'md' as const,
     variant: 'outline' as const,
-    borderWidth: 2,
+    borderWidth: 1,
     borderColor: '$borderColor' as const,
     borderRadius: '$xl' as const,
     p: '$4' as const,
@@ -100,13 +100,13 @@ export const dashboardCardsStyles = {
     alignItems: 'center' as const,
   },
   badge: {
-    bg: '$textSecondary' as const,
-    borderRadius: '$md' as const,
-    px: '$2' as const,
+    bg: '$primary100' as const,
+    borderRadius: '$full' as const,
+    px: '$2.5' as const,
     py: '$0.5' as const,
   },
   badgeText: {
-    color: '$white' as const,
+    color: '$primary600' as const,
     fontSize: '$xs' as const,
     fontWeight: '$medium' as const,
   },

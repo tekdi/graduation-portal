@@ -18,7 +18,6 @@ const SEGMENTS: { key: keyof IndicatorCountBreakdown; color: string; labelKey: s
   { key: 'achieved', color: '#22C55E', labelKey: 'lc.dashboard.graduation.achieved' },
   { key: 'onTrack', color: '#FACC15', labelKey: 'lc.dashboard.graduation.onTrack' },
   { key: 'atRisk', color: '#EF4444', labelKey: 'lc.dashboard.graduation.atRisk' },
-  { key: 'notComputable', color: '#94A3B8', labelKey: 'lc.dashboard.graduation.notComputable' },
 ];
 
 const IndicatorCard: React.FC<{ indicatorKey: string; breakdown: IndicatorCountBreakdown }> = ({
@@ -30,7 +29,7 @@ const IndicatorCard: React.FC<{ indicatorKey: string; breakdown: IndicatorCountB
   const total = sumBreakdown(breakdown);
 
   return (
-    <Box flex={1} minWidth={320} bg="$white" borderRadius="$xl" borderWidth={1} borderColor="$borderColor" p="$4">
+    <Box flexGrow={1} flexBasis="48%" minWidth={320} bg="$white" borderRadius="$xl" borderWidth={1} borderColor="$borderColor" p="$4">
       <HStack space="sm" alignItems="center" mb="$3">
         <Box width={36} height={36} borderRadius="$md" bg="$primary100" justifyContent="center" alignItems="center">
           <LucideIcon name={config?.icon || 'HelpCircle'} size={18} color="$primary500" />
@@ -42,6 +41,21 @@ const IndicatorCard: React.FC<{ indicatorKey: string; breakdown: IndicatorCountB
           <Text fontSize="$xs" color="$textMutedForeground">
             {PILLAR_LABELS[config?.pillar]}
           </Text>
+          {config?.pathway ? (
+            <Box
+              alignSelf="flex-start"
+              mt="$1"
+              px="$2"
+              borderRadius="$full"
+              borderWidth={1}
+              borderColor="$borderColor"
+              bg="$backgroundLight100"
+            >
+              <Text fontSize={10} color="$textMutedForeground">
+                {t('lc.dashboard.graduation.pathwayOnly', { pathway: config.pathway })}
+              </Text>
+            </Box>
+          ) : null}
         </VStack>
       </HStack>
 
@@ -82,43 +96,36 @@ const IndicatorDistributionGrid: React.FC<IndicatorDistributionGridProps> = ({ d
     [distribution, pillarFilter],
   );
 
+  const pill = (key: PillarKey | 'all', label: string) => {
+    const active = pillarFilter === key;
+    return (
+      <Pressable key={key} onPress={() => setPillarFilter(key)}>
+        <Box px="$2.5" py="$1" borderRadius="$full" bg={active ? '$primary500' : '$backgroundLight100'}>
+          <Text fontSize="$xs" color={active ? '$white' : '$textMutedForeground'}>
+            {label}
+          </Text>
+        </Box>
+      </Pressable>
+    );
+  };
+
   return (
-    <Box bg="$white" borderRadius="$xl" borderWidth={1} borderColor="$borderColor" p="$4">
-      <HStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2" mb="$3">
-        <VStack>
-          <Text fontSize="$md" fontWeight="$semibold" color="$textForeground">
-            {t('lc.dashboard.graduation.indicatorsTitle')}
-          </Text>
-          <Text fontSize="$xs" color="$textMutedForeground">
-            {t('lc.dashboard.graduation.indicatorsSubtitle')}
-          </Text>
-        </VStack>
+    <VStack space="md" width="100%">
+      <HStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2">
+        <Text fontSize="$lg" fontWeight="$semibold" color="$textForeground">
+          {t('lc.dashboard.graduation.indicatorsTitle')}
+        </Text>
         <HStack space="xs" flexWrap="wrap">
-          <Pressable onPress={() => setPillarFilter('all')}>
-            <Box px="$2.5" py="$1" borderRadius="$full" bg={pillarFilter === 'all' ? '$primary500' : '$backgroundLight100'}>
-              <Text fontSize="$xs" color={pillarFilter === 'all' ? '$white' : '$textMutedForeground'}>
-                {t('lc.dashboard.graduation.allPillars')}
-              </Text>
-            </Box>
-          </Pressable>
-          {PILLAR_ORDER.map(pillar => (
-            <Pressable key={pillar} onPress={() => setPillarFilter(pillar)}>
-              <Box px="$2.5" py="$1" borderRadius="$full" bg={pillarFilter === pillar ? '$primary500' : '$backgroundLight100'}>
-                <Text fontSize="$xs" color={pillarFilter === pillar ? '$white' : '$textMutedForeground'}>
-                  {PILLAR_LABELS[pillar]}
-                </Text>
-              </Box>
-            </Pressable>
-          ))}
+          {pill('all', t('lc.dashboard.graduation.allPillars'))}
+          {PILLAR_ORDER.map(pillar => pill(pillar, PILLAR_LABELS[pillar]))}
         </HStack>
       </HStack>
-
       <HStack flexWrap="wrap" gap="$3">
         {keys.map(key => (
           <IndicatorCard key={key} indicatorKey={key} breakdown={distribution[key]} />
         ))}
       </HStack>
-    </Box>
+    </VStack>
   );
 };
 
