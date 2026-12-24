@@ -26,6 +26,7 @@ const lazyScreen = (
 ): ScreenComponent => lazy(loader) as unknown as ScreenComponent;
 
 const LcDashboardScreen = lazyScreen(() => import('../screens/LcDashboard'));
+const CoachDashboardScreen = lazyScreen(() => import('../screens/CoachDashboard'));
 const UserManagementScreen = lazyScreen(() => import('../screens/UserManagement'));
 const SelectLanguageScreen = lazyScreen(() => import('../screens/Language/Index'));
 const WelcomePage = lazyScreen(() => import('../screens/Welcome'));
@@ -128,6 +129,7 @@ const getAccessPages = (
         },
         { name: 'admin-dashboard', path: '/admin-dashboard', component: AdminDashboard },
         { name: 'participants-report', path: '/participants-report', component: ParticipantsReport },
+        { name: 'coach-dashboard', path: '/coach-dashboard', component: CoachDashboardScreen },
         { name: 'support-provider-dashboard', path: '/support-provider-dashboard', component: SupportProviderDashboard },
         {
           name: 'template-management',
@@ -193,7 +195,8 @@ const getAccessPages = (
         },
         { name: 'admin-dashboard', path: '/admin-dashboard', component: AdminDashboard },
         { name: 'participants-report', path: '/participants-report', component: ParticipantsReport },
-        { name: 'support-provider-dashboard', path: '/support-provider-dashboard', component: SupportProviderDashboard },
+	      { name: 'coach-dashboard', path: '/coach-dashboard', component: CoachDashboardScreen },        
+	      { name: 'support-provider-dashboard', path: '/support-provider-dashboard', component: SupportProviderDashboard },
         {
           name: 'assign-users',
           path: '/assign-users',
@@ -229,7 +232,8 @@ const getAccessPages = (
         // Participants now opens its own sample page instead of the admin dashboard
         // { name: 'admin-dashboard', path: '/', component: AdminDashboard },
         { name: 'participants-report', path: '/', component: ParticipantsReport },
-        { name: 'support-provider-dashboard', path: '/support-provider-dashboard', component: SupportProviderDashboard },
+	      { name: 'coach-dashboard', path: '/coach-dashboard', component: CoachDashboardScreen },        
+	      { name: 'support-provider-dashboard', path: '/support-provider-dashboard', component: SupportProviderDashboard },
       ];
     case 'mentor':
       return [

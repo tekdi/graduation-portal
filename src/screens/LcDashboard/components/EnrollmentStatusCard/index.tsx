@@ -18,6 +18,9 @@ const STATUS_CONFIG: StatusConfig[] = [
   { key: 'onboarded', labelKey: 'lc.dashboard.enrollment.onboarded', keys: ['onboarded', 'Onboarded'] },
   { key: 'inProgress', labelKey: 'lc.dashboard.enrollment.inProgress', keys: ['in_progress', 'inProgress', 'inprogress'] },
   { key: 'completed', labelKey: 'lc.dashboard.enrollment.completed', keys: ['completed', 'Completed'] },
+  { key: 'graduated', labelKey: 'lc.dashboard.enrollment.graduated', keys: ['graduated'] },
+  { key: 'notGraduated', labelKey: 'lc.dashboard.enrollment.notGraduated', keys: ['not_graduated', 'completed_below_threshold'] },
+  { key: 'droppedOff', labelKey: 'lc.dashboard.enrollment.droppedOff', keys: ['dropped_off'] },
 ];
 
 const EnrollmentStatusCard: React.FC<EnrollmentStatusCardProps> = ({ data }) => {

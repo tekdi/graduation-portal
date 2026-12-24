@@ -9,6 +9,8 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 export interface MultiLineChartPoint {
   x: string; // month label
   y: number;
+  /** Shown in the hover tooltip instead of y, e.g. a count when y is a percentage. */
+  tooltipValue?: string | number;
 }
 
 export interface MultiLineChartSeries {
@@ -160,7 +162,9 @@ const SimpleMultiLineChart: React.FC<SimpleMultiLineChartProps> = ({
         const dy = pts[i].y - pts[i - 1].y;
         len += Math.sqrt(dx * dx + dy * dy);
       }
-      return Math.max(len, 1);
+      // The drawn path is a curve, longer than these straight segments. Overestimate so the
+      // draw-in dash never cuts the line short.
+      return Math.max(len * 1.5, 1);
     });
   }, [series, xStep, chartHeight, chartWidth, leftMinValue, leftRange, rightMinValue, rightRange]);
 
@@ -480,7 +484,7 @@ const SimpleMultiLineChart: React.FC<SimpleMultiLineChartProps> = ({
                   {s.label}
                 </Text>
                 <Text fontSize="$xs" fontWeight="$semibold" color="$textForeground">
-                  {s.data[hoveredIndex]?.y ?? '-'}
+                  {s.data[hoveredIndex]?.tooltipValue ?? s.data[hoveredIndex]?.y ?? '-'}
                 </Text>
               </HStack>
             ))}
