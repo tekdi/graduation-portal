@@ -39,6 +39,13 @@ const COACH_DASHBOARD_MENU_CHILD: SidebarMenuItem = {
   route: 'coach-dashboard',
 };
 
+const COACH_LMS_PROGRESS: SidebarMenuItem = {
+  key: 'coach-progress',
+  label: 'admin.menu.coachProgressInLms',
+  icon: 'TrendingUp',
+  redirectUrl: '/lms-admin/Coach-Progress-Dashboard',
+};
+
 const SUPPORT_PROVIDER_MENU_CHILD: SidebarMenuItem = {
   key: 'support-provider-dashboard',
   label: 'admin.menu.supportProvider',
@@ -50,7 +57,7 @@ export const REPORTS_AND_DASHBOARDS_MENU_ITEM: SidebarMenuItem = {
   key: 'reports-and-dashboards',
   label: 'admin.menu.reportsAndDashboards',
   icon: 'LayoutDashboard',
-  children: [PARTICIPANTS_REPORT_MENU_CHILD, COACH_DASHBOARD_MENU_CHILD, SUPPORT_PROVIDER_MENU_CHILD],
+  children: [PARTICIPANTS_REPORT_MENU_CHILD, COACH_DASHBOARD_MENU_CHILD, COACH_LMS_PROGRESS, SUPPORT_PROVIDER_MENU_CHILD],
 };
 
 export const MAIN_MENU_ITEMS: SidebarMenuItem[] = [
