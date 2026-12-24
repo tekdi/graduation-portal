@@ -5,7 +5,6 @@
 export const ADMIN_ROLES: readonly string[] = ['admin'] as const;
 export const SUPERVISOR_ROLES: readonly string[] = ['tenant_admin'] as const;
 export const REPORT_MANAGER_ROLES: readonly string[] = ['report_manager'] as const;
-// Roles that can only view their own profile, not edit it
 export const VIEW_ONLY_PROFILE_ROLES: readonly string[] = [...SUPERVISOR_ROLES, ...REPORT_MANAGER_ROLES];
 export const LC_ROLES: readonly string[] = ['session_manager','org_admin'] as const;
 export const MENTOR_ROLES: readonly string[] = ['mentor'] as const;
