@@ -102,6 +102,8 @@ export interface LcDashboardOverviewFilters {
   coachId?: string;
   dateFrom?: string;
   dateTo?: string;
+  programFrom?: string;
+  programTo?: string;
 }
 
 const toScopeParams = (filters: LcDashboardOverviewFilters) => ({
@@ -112,6 +114,8 @@ const toScopeParams = (filters: LcDashboardOverviewFilters) => ({
   ...(filters.pathway ? { pathway: filters.pathway } : {}),
   ...(filters.dateFrom ? { dateFrom: filters.dateFrom } : {}),
   ...(filters.dateTo ? { dateTo: filters.dateTo } : {}),
+  ...(filters.programFrom ? { programFrom: filters.programFrom } : {}),
+  ...(filters.programTo ? { programTo: filters.programTo } : {}),
 });
 
 /** Overview of one coach (coachId given) or of everything the caller's role may see (omitted). */
@@ -222,6 +226,8 @@ const toReportParams = (filters: ReportFilters) => ({
   pathway: filters.pathway || undefined,
   dateFrom: filters.dateFrom || undefined,
   dateTo: filters.dateTo || undefined,
+  programFrom: filters.programFrom || undefined,
+  programTo: filters.programTo || undefined,
 });
 
 const getReport = async <T>(path: string, params: object): Promise<T> => {

@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Box, HStack, LucideIcon, Pressable, Select, Text, VStack } from '@ui';
 import DatePicker from '@components/ui/Inputs/DatePicker';
 import { getProvincesList, getSitesByProvince } from '../../../services/usersService';
-import type { FilterOptions, ReportFilters } from '../types';
+import type { DateType, FilterOptions, ReportFilters } from '../types';
 import { filterStyles } from '../../../components/Filter/Styles';
 import { participantsReportStyles as styles } from '../Styles';
+import { describeDateFilters } from '../utils/describeDateFilters';
 
 const ALL = 'all';
 const SITE_PAGE_SIZE = 100;
@@ -56,6 +57,70 @@ const FilterSelect = ({
     />
   </Field>
 );
+
+const toDate = (value: string) => (value ? new Date(`${value}T00:00:00`) : undefined);
+
+const DATE_TYPE_OPTIONS = [
+  { label: 'Enrollment date', value: 'enrollment' },
+  { label: 'Program date', value: 'program' },
+];
+
+/** The date type and its one From / To range; the range carries over when the type changes. */
+const DateFilter = ({
+  filters,
+  onChange,
+}: {
+  filters: ReportFilters;
+  onChange: (changes: Partial<ReportFilters>) => void;
+}) => {
+  const isProgram = filters.dateType === 'program';
+  const from = isProgram ? filters.programFrom : filters.dateFrom;
+  const to = isProgram ? filters.programTo : filters.dateTo;
+
+  const apply = (dateType: DateType, nextFrom: string, nextTo: string) => {
+    const program = dateType === 'program';
+    onChange({
+      dateType,
+      dateFrom: program ? '' : nextFrom,
+      dateTo: program ? '' : nextTo,
+      programFrom: program ? nextFrom : '',
+      programTo: program ? nextTo : '',
+    });
+  };
+
+  return (
+    <HStack gap="$2" flexWrap="wrap" alignItems="center" mb="$3">
+      <Box width={180}>
+        <Select
+          options={DATE_TYPE_OPTIONS}
+          value={filters.dateType}
+          onChange={(next: string) => apply(next as DateType, from, to)}
+          {...filterStyles.input}
+        />
+      </Box>
+      <Box width={150}>
+        <DatePicker
+          value={from}
+          onChange={next => apply(filters.dateType, next, to)}
+          placeholder="From date"
+          {...filterStyles.input}
+          valueFormat="YYYY-MM-DD"
+          maximumDate={toDate(to)}
+        />
+      </Box>
+      <Box width={150}>
+        <DatePicker
+          value={to}
+          onChange={next => apply(filters.dateType, from, next)}
+          placeholder="To date"
+          {...filterStyles.input}
+          valueFormat="YYYY-MM-DD"
+          minimumDate={toDate(from)}
+        />
+      </Box>
+    </HStack>
+  );
+};
 
 const FilterBar = ({
   filters,
@@ -117,27 +182,8 @@ const FilterBar = ({
             </Text>
           </Pressable>
         </HStack>
+        <DateFilter filters={filters} onChange={onChange} />
         <HStack gap="$2" flexWrap="wrap" alignItems="center">
-        <Field>
-          <DatePicker
-            value={filters.dateFrom}
-            onChange={dateFrom => onChange({ dateFrom })}
-            placeholder="Enrolled from"
-            {...filterStyles.input}
-            valueFormat="YYYY-MM-DD"
-            maximumDate={filters.dateTo ? new Date(`${filters.dateTo}T00:00:00`) : undefined}
-          />
-        </Field>
-        <Field>
-          <DatePicker
-            value={filters.dateTo}
-            onChange={dateTo => onChange({ dateTo })}
-            placeholder="Enrolled to"
-            {...filterStyles.input}
-            valueFormat="YYYY-MM-DD"
-            minimumDate={filters.dateFrom ? new Date(`${filters.dateFrom}T00:00:00`) : undefined}
-          />
-        </Field>
         <FilterSelect
           allLabel="All Provinces"
           options={locked ? lockedProvince : provinces}
@@ -181,6 +227,9 @@ const FilterBar = ({
           />
         )}
         </HStack>
+        <Text {...styles.mutedText} mt="$3" accessibilityLiveRegion="polite">
+          {describeDateFilters(filters)}
+        </Text>
       </VStack>
       {!!listError && (
         <Text color="$error600" mt="$2">

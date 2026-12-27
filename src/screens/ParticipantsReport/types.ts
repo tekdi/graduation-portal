@@ -2,15 +2,23 @@
 import type { CriterionEvidenceData, CriterionReason } from '@components/CriterionEvidence/types';
 import type { ParticipantJourneyData } from '@components/ParticipantJourney/types';
 
+/** Which date the single From / To range applies to. */
+export type DateType = 'enrollment' | 'program';
+
 export interface ReportFilters {
   provinceId: string;
   siteId: string;
   coachId: string;
   gender: string;
   pathway: string;
-  /** YYYY-MM-DD, selects participants by enrollment date. */
+  /** Only the pair of dates belonging to this type is filled. */
+  dateType: DateType;
+  /** YYYY-MM-DD, selects participants by enrollment (onboarding) date. */
   dateFrom: string;
   dateTo: string;
+  /** YYYY-MM-DD, the period of activity the figures report on. */
+  programFrom: string;
+  programTo: string;
 }
 
 export const EMPTY_FILTERS: ReportFilters = {
@@ -19,8 +27,11 @@ export const EMPTY_FILTERS: ReportFilters = {
   coachId: '',
   gender: '',
   pathway: '',
+  dateType: 'enrollment',
   dateFrom: '',
   dateTo: '',
+  programFrom: '',
+  programTo: '',
 };
 
 export interface FilterOptions {

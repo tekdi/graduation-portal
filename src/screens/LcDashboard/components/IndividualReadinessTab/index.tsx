@@ -45,7 +45,7 @@ const IndividualReadinessTab: React.FC<IndividualReadinessTabProps> = ({ filters
   useEffect(() => {
     setParticipant(null);
     setReadiness(null);
-  }, [filters.gender, filters.pathway, filters.provinceId, filters.siteId, filters.coachId, filters.dateFrom, filters.dateTo]);
+  }, [filters.gender, filters.pathway, filters.provinceId, filters.siteId, filters.coachId, filters.dateFrom, filters.dateTo, filters.programFrom, filters.programTo]);
 
   useEffect(() => {
     if (participant) {
