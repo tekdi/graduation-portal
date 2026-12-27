@@ -186,6 +186,8 @@ const ParticipantsReport = () => {
       activeFilters.pathway ? `Pathway: ${formatLabel(activeFilters.pathway)}` : '',
       activeFilters.dateFrom ? `Enrolled from: ${activeFilters.dateFrom}` : '',
       activeFilters.dateTo ? `Enrolled to: ${activeFilters.dateTo}` : '',
+      activeFilters.programFrom ? `Program from: ${activeFilters.programFrom}` : '',
+      activeFilters.programTo ? `Program to: ${activeFilters.programTo}` : '',
       `Generated: ${new Date().toLocaleString()}`,
     ].filter(Boolean);
   };
@@ -405,6 +407,8 @@ const ParticipantsReport = () => {
             pathway: activeFilters.pathway,
             dateFrom: activeFilters.dateFrom,
             dateTo: activeFilters.dateTo,
+            programFrom: activeFilters.programFrom,
+            programTo: activeFilters.programTo,
           }}
         />
       );

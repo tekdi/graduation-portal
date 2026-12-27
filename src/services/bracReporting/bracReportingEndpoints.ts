@@ -20,7 +20,8 @@ export const BRAC_REPORTING_ENDPOINTS = {
   DELETE_RAW_DATA: '',
   /*
    * Reports dashboard (admin, supervisor, report manager). Scope comes from the access token;
-   * query params only filter: provinceIds, siteIds, coachIds, gender, pathway, dateFrom, dateTo.
+   * query params only filter: provinceIds, siteIds, coachIds, gender, pathway, dateFrom, dateTo
+   * (enrollment date), programFrom, programTo (program date).
    */
   /** GET — province lock and coach options for the filter bar. */
   REPORT_FILTERS: 'supervisor-dashboard/filters',

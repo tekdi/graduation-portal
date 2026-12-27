@@ -27,7 +27,7 @@ export const ROLE_NAMES = {
 export const ROLE_DISPLAY_LABELS: Record<string, string> = {
   admin: 'Admin',
   tenant_admin: 'Supervisor',
-  report_manager: 'Report Manager',
+  report_manager: 'Program Admin',
   // Old LC role name renamed to Coach on screen
   org_admin: 'Coach',
   mentor: 'Support Provider',

@@ -15,6 +15,8 @@ export interface LcDashboardFilters {
   /** YYYY-MM-DD enrollment range, set by the Participants Report only. */
   dateFrom?: string;
   dateTo?: string;
+  programFrom?: string;
+  programTo?: string;
 }
 
 export const DEFAULT_LC_FILTERS: LcDashboardFilters = {

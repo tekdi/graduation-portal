@@ -36,7 +36,7 @@ const GraduationCriteriaTab: React.FC<GraduationCriteriaTabProps> = ({ filters, 
     } finally {
       setOverviewLoading(false);
     }
-  }, [filters.gender, filters.pathway, filters.provinceId, filters.siteId, filters.coachId, filters.dateFrom, filters.dateTo, t]);
+  }, [filters.gender, filters.pathway, filters.provinceId, filters.siteId, filters.coachId, filters.dateFrom, filters.dateTo, filters.programFrom, filters.programTo, t]);
 
   useEffect(() => {
     loadOverview();

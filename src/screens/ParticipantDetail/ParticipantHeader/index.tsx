@@ -188,7 +188,10 @@ const ParticipantHeader: React.FC<ParticipantHeaderProps> = ({
         updateEntityDetails({
           userId: `${user?.id}`,
           entityId,
-          entityUpdates: { status: STATUS.ENROLLED },
+          entityUpdates: { 
+            onboarded_at: new Date().toISOString(),
+            status: STATUS.ENROLLED 
+          },
         }),
       ]);
       if (!(projResult as any)?._id) {
