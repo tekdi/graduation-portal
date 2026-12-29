@@ -18,6 +18,21 @@ export const LC_USER_GUIDE_MENU_ITEM: SidebarMenuItem = {
   href: '/help/gbl-guide-lclf-v2.html',
 };
 
+// Each role's own guide, shown only in that role's menu
+export const SUPERVISOR_USER_GUIDE_MENU_ITEM: SidebarMenuItem = {
+  key: 'user-story-supervisor-guide',
+  label: 'admin.menu.userStoryGblSupervisorGuide',
+  icon: 'BookOpen',
+  href: '/help/gbl-guide-supervisor.html',
+};
+
+export const REPORT_MANAGER_USER_GUIDE_MENU_ITEM: SidebarMenuItem = {
+  key: 'user-story-report-manager-guide',
+  label: 'admin.menu.userStoryGblReportManagerGuide',
+  icon: 'BookOpen',
+  href: '/help/gbl-guide-report-manager.html',
+};
+
 export const REPORT_FEEDBACK_MENU_ITEM: SidebarMenuItem = {
   key: 'report-feedback',
   label: 'common.reportFeedback',

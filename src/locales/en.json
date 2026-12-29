@@ -1351,6 +1351,8 @@
       "userStoryGblAdminGuide": "GBL Admin Guide",
       "userStoryGblDashboardGuide": "GBL Dashboard Guide",
       "userStoryGblLcGuide": "GBL Coach Guide",
+      "userStoryGblSupervisorGuide": "GBL Supervisor Guide",
+      "userStoryGblReportManagerGuide": "GBL Program Admin Guide",
       "csvImportTemplates": "CSV Import Templates",
       "passwordManagementPolicy": "Password Management Policy",
       "profileFieldEditPermissions": "Profile Field Edit Permissions",

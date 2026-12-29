@@ -25,6 +25,8 @@ import {
   USER_STORY_MENU_ITEMS,
   REPORT_MANAGER_MENU_ITEMS,
   REPORT_MANAGER_USER_STORY_KEYS,
+  REPORT_MANAGER_USER_GUIDE_MENU_ITEM,
+  SUPERVISOR_USER_GUIDE_MENU_ITEM,
   type SidebarMenuItem,
 } from '@constants/ADMIN_SIDEBAR_MENU';
 import { useLanguage } from '@contexts/LanguageContext';
@@ -87,9 +89,14 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
   const visibleUserStoryItems = useMemo(
     () =>
       isReportManager
-        ? USER_STORY_MENU_ITEMS.filter(item => REPORT_MANAGER_USER_STORY_KEYS.includes(item.key))
-        : USER_STORY_MENU_ITEMS,
-    [isReportManager],
+        ? [
+            REPORT_MANAGER_USER_GUIDE_MENU_ITEM,
+            ...USER_STORY_MENU_ITEMS.filter(item => REPORT_MANAGER_USER_STORY_KEYS.includes(item.key)),
+          ]
+        : isTenantAdmin
+          ? [SUPERVISOR_USER_GUIDE_MENU_ITEM, ...USER_STORY_MENU_ITEMS]
+          : USER_STORY_MENU_ITEMS,
+    [isReportManager, isTenantAdmin],
   );
 
   const toMenuRoute = (routeName: string) =>
