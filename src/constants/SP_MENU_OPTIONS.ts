@@ -39,6 +39,13 @@ export const SP_MENU_OPTIONS: MenuItemData[] = [
     route: 'profile',
   },
   {
+    key: 'user_guide',
+    textValue: 'user_guide',
+    label: 'common.userGuide',
+    iconName: 'MapPin',
+    href: '/help/gbl-guide-support-provider.html',
+  },
+  {
     key: 'logout',
     label: 'common.logout',
     textValue: 'logout',
